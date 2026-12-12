@@ -261,7 +261,7 @@ func proxyUpstreamVersions(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.Copy(w, io.LimitReader(resp.Body, 2<<20))
 }
 
-func handleVersions(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleVersions(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	current := strings.TrimSpace(q.Get("current"))
 	platform := strings.TrimSpace(q.Get("platform"))
@@ -295,13 +295,21 @@ func handleVersions(w http.ResponseWriter, r *http.Request) {
 		// 顺序：官方中转优先，GitHub 加速镜像其次，GitHub 官方最后兜底。
 		// 注意：bgo 0.9.0-rc.2 的 remotetools 下载路径并不校验 sha256，
 		// 第三方镜像只作为官方源不可用时的补充。
+		s.mu.Lock()
+		useMirrors := s.settings.UpdateMirrors
+		s.mu.Unlock()
+		urls := []string{mirror}
+		if useMirrors {
+			// 第三方加速镜像可能篡改内容，bgo 的 remotetools 下载路径又不校验 sha256，
+			// 所以默认关闭，由用户在面板里手动开启。
+			urls = append(urls,
+				"https://ghfast.top/"+asset.BrowserDownloadURL,
+				"https://gh-proxy.com/"+asset.BrowserDownloadURL,
+			)
+		}
+		urls = append(urls, asset.BrowserDownloadURL)
 		payload.Download = &versionDownload{
-			URLs: []string{
-				mirror,
-				"https://ghfast.top/" + asset.BrowserDownloadURL,
-				"https://gh-proxy.com/" + asset.BrowserDownloadURL,
-				asset.BrowserDownloadURL,
-			},
+			URLs:     urls,
 			Filename: asset.Name,
 			// 官方 sha256 一起下发：加速镜像理论上可以篡改内容，启动器会按这个值校验
 			SHA256: strings.TrimPrefix(asset.Digest, "sha256:"),

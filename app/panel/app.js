@@ -641,6 +641,7 @@
     }
     $('bypass-custom').value = preset === 'custom' ? (s.lan_bypass || []).join('\n') : '';
     syncCustomState();
+    $('update-mirrors').checked = !!s.update_mirrors;
 
     var status;
     if (!s.upload_limit_mbps || s.upload_limit_mbps === '0') {
@@ -695,7 +696,8 @@
     var body = {
       upload_limit_mbps: $('limit-mbps').value.trim(),
       upload_limit_domains: $('limit-domains').value.trim(),
-      lan_bypass: list
+      lan_bypass: list,
+      update_mirrors: $('update-mirrors').checked
     };
     try {
       state.panel = await papi('settings', {

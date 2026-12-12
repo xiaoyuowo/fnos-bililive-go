@@ -159,6 +159,10 @@
           <p class="warn">「全部 IP 免密」会把完整界面暴露给任何能用 IP 连到该端口的人；域名访问（fnConnect 远程）不受影响，始终需要用户名和密码。</p>
         </fieldset>
 
+        <h2>自更新下载源</h2>
+        <label class="check"><input type="checkbox" id="update-mirrors"> 允许使用第三方 GitHub 加速镜像</label>
+        <p class="hint">默认关闭：只走 bililive-go.com 官方中转和 GitHub 官方。开启后会额外尝试 ghfast.top、gh-proxy.com，国内下载更快，但第三方镜像可能篡改下载内容（bgo 当前不校验哈希），请自行权衡。</p>
+
         <div class="form-actions">
           <button type="submit">保存并立即生效</button>
           <button id="net-reload" type="button" class="ghost">重新载入</button>

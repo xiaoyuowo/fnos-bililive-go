@@ -88,6 +88,7 @@ type Settings struct {
 	UploadLimitMbps    string   `json:"upload_limit_mbps"`
 	UploadLimitDomains string   `json:"upload_limit_domains"`
 	LanBypass          []string `json:"lan_bypass"`
+	UpdateMirrors      bool     `json:"update_mirrors"`
 }
 
 type Server struct {
@@ -927,7 +928,7 @@ func main() {
 	mux.HandleFunc("/storage", srv.handleStorage)
 	mux.HandleFunc("/net", srv.handleNet)
 	// bgo 内置更新使用的版本源（VERSION_API_URL 指到这里，见 docker-compose.yaml）
-	mux.HandleFunc("/api/versions", handleVersions)
+	mux.HandleFunc("/api/versions", srv.handleVersions)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
