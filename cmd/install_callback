@@ -1,19 +1,24 @@
 #!/bin/bash
 # 安装后要做的两件事：
-#   1. 离线安装版：把包内携带的镜像加载进 Docker（正常安装版没有镜像文件，自动跳过）；
+#   1. 离线安装版：把包内携带的镜像加载进 Docker；
+#      这一步必须在应用中心启动 docker-project 之前完成，否则 compose 会去联网拉镜像。
+#      加载失败时直接让安装失败（exit 1），避免“离线版”名不副实。
 #   2. 决定录制目录：把 @appconf/record 符号链接指向选中的目录并写状态文件。
-# 安装回调先于首次启动容器执行，容器由系统按 docker-project 启动，这里不直接操作 docker 项目。
 set -uo pipefail
 APPDEST="${TRIM_APPDEST:-/var/apps/${TRIM_APPNAME:-bililivegofnos}}"
+LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
 
 if [ -f "$APPDEST/scripts/image-load.sh" ]; then
-  bash "$APPDEST/scripts/image-load.sh" || true
+  if ! bash "$APPDEST/scripts/image-load.sh"; then
+    echo "离线镜像未就绪，安装中止（避免回退到联网拉取）。请检查磁盘空间与 docker 权限后重试。" >> "$LOG"
+    exit 1
+  fi
 fi
 
 SCRIPT="${APPDEST}/scripts/record-dir.sh"
 if [ -f "$SCRIPT" ]; then
   bash "$SCRIPT" install || true
 else
-  echo "缺少 $SCRIPT，录制目录保持应用共享目录" >> "${TRIM_TEMP_LOGFILE:-/dev/null}"
+  echo "缺少 $SCRIPT，录制目录保持应用共享目录" >> "$LOG"
 fi
 exit 0
