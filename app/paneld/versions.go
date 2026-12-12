@@ -291,9 +291,15 @@ func handleVersions(w http.ResponseWriter, r *http.Request) {
 	}
 	if asset := findAsset(latest, platform); asset != nil {
 		mirror := "https://bililive-go.com/remotetools/download?downloadurl=" + url.QueryEscape(asset.BrowserDownloadURL)
-		// 中转优先：GitHub Release 在国内经常连不上，bgo 的下载器会按顺序尝试
+		// bgo 的下载器按顺序尝试，前一个地址无响应时会一直卡住（界面 NaN MB/s），
+		// 所以把实测可用的 GitHub 加速镜像放最前面，中转与 GitHub 官方兜底。
 		payload.Download = &versionDownload{
-			URLs:     []string{mirror, asset.BrowserDownloadURL},
+			URLs: []string{
+				"https://ghfast.top/" + asset.BrowserDownloadURL,
+				"https://gh-proxy.com/" + asset.BrowserDownloadURL,
+				mirror,
+				asset.BrowserDownloadURL,
+			},
 			Filename: asset.Name,
 		}
 		if current != "" {
