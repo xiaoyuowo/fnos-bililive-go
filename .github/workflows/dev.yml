@@ -1,0 +1,133 @@
+name: dev
+
+# dev 分支的开发构建：只出镜像和测试包，不创建 Release、不动 latest 标签。
+# 正式发布走 release 分支（.github/workflows/release.yml）。
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: dev-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE_NAME: bililivego-fnos
+
+jobs:
+  image:
+    name: 构建 dev 镜像并推送 GHCR
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 读取版本号
+        id: meta
+        run: |
+          . scripts/env.sh
+          echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "commit=$BILILIVE_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "bgo_version=$BILILIVE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "应用版本 $APP_VERSION，bgo 版本 $BILILIVE_VERSION，提交 ${GITHUB_SHA::7}"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: app
+          file: app/docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          # 只推 dev 标签，不覆盖正式版本号，也不动 latest
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:dev
+            ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:dev-${{ steps.meta.outputs.short_sha }}
+          build-args: |
+            BILILIVE_COMMIT=${{ steps.meta.outputs.commit }}
+            BILILIVE_VERSION=${{ steps.meta.outputs.bgo_version }}
+            APP_VERSION=dev
+            GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  fpk:
+    name: 打 dev 测试包
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 准备 fnpack
+        run: |
+          set -euo pipefail
+          curl -fsSLo "$RUNNER_TEMP/fnpack" https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64
+          chmod +x "$RUNNER_TEMP/fnpack"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: 写入开发者证书
+        env:
+          DEV_KEY: ${{ secrets.XIAOYU_DEV_KEY }}
+          DEV_CRT: ${{ secrets.XIAOYU_DEV_CRT }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sign"
+          write_secret() {
+            local content="$1" out="$2"
+            if printf '%s' "$content" | grep -q 'BEGIN'; then
+              printf '%s\n' "$content" > "$out"
+            else
+              printf '%s' "$content" | base64 -d > "$out"
+            fi
+            chmod 600 "$out"
+          }
+          if [ -n "${DEV_KEY:-}" ] && [ -n "${DEV_CRT:-}" ]; then
+            write_secret "$DEV_KEY" "$RUNNER_TEMP/sign/developer.key"
+            write_secret "$DEV_CRT" "$RUNNER_TEMP/sign/developer.crt"
+            echo "SIGN_KEY=$RUNNER_TEMP/sign/developer.key" >> "$GITHUB_ENV"
+            echo "SIGN_CERT=$RUNNER_TEMP/sign/developer.crt" >> "$GITHUB_ENV"
+          else
+            echo "::warning::没有配置开发者证书，dev 包为未签名调试包"
+          fi
+
+      - name: 拉取 dev 镜像
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          image="ghcr.io/${{ github.repository_owner }}/${IMAGE_NAME}:dev"
+          for i in 1 2 3 4 5; do
+            if docker pull "$image"; then exit 0; fi
+            echo "第 $i 次拉取失败，10 秒后重试"; sleep 10
+          done
+          exit 1
+
+      - name: 打包 dev fpk
+        run: |
+          set -euo pipefail
+          . scripts/env.sh
+          dev_version="${APP_VERSION}-dev${{ github.run_number }}"
+          sed -i "s/^version=.*/version=${dev_version}/" manifest
+          echo "dev 包版本：$dev_version（镜像仍是 :dev）"
+          IMAGE_TAG=dev SKIP_IMAGE=1 VARIANT=normal \
+          FNPACK_KEY="${SIGN_KEY:-}" FNPACK_CERT="${SIGN_CERT:-}" \
+          ./scripts/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev-fpk-${{ github.run_number }}
+          path: dist/*.fpk
+          retention-days: 14
+          if-no-files-found: error

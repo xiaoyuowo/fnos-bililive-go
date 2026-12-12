@@ -8,9 +8,10 @@ ENV_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="$(sed -n 's/^appname=//p' "$ENV_ROOT/manifest" | tr -d '[:space:]')"
 APP_VERSION="$(sed -n 's/^version=//p' "$ENV_ROOT/manifest" | tr -d '[:space:]')"
 
-# 镜像仓库：GHCR 上由 .github/workflows/release.yml 自动构建推送
+# 镜像仓库与标签：正式版用 manifest 版本；dev 分支的构建用 IMAGE_TAG=dev
 IMAGE_REPO="${IMAGE_REPO:-ghcr.io/xiaoyuowo/bililivego-fnos}"
-IMAGE="${IMAGE_REPO}:${APP_VERSION}"
+IMAGE_TAG="${IMAGE_TAG:-${APP_VERSION}}"
+IMAGE="${IMAGE_REPO}:${IMAGE_TAG}"
 
 # 上游 bililive-go 的提交（固定在 Dockerfile 里构建，便于复现）
 BILILIVE_COMMIT="${BILILIVE_COMMIT:-d92070a89cbd9880e014eecaa59cff489d32b41f}"
@@ -19,4 +20,4 @@ BILILIVE_COMMIT="${BILILIVE_COMMIT:-d92070a89cbd9880e014eecaa59cff489d32b41f}"
 # 这里取该提交所在的上游发布版本（该提交在 v0.8.0-rc.11 之后、v0.8.0 之前）。
 BILILIVE_VERSION="${BILILIVE_VERSION:-0.8.0-rc.11}"
 
-export APP_NAME APP_VERSION IMAGE_REPO IMAGE BILILIVE_COMMIT BILILIVE_VERSION
+export APP_NAME APP_VERSION IMAGE_REPO IMAGE_TAG IMAGE BILILIVE_COMMIT BILILIVE_VERSION
