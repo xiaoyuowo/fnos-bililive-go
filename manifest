@@ -1,5 +1,5 @@
 appname=bililivegofnos
-version=1.0.7
+version=1.0.8
 display_name=Bililive-Go
 desc=多平台直播录制工具，支持自动录制、直播监控与 Web 管理。
 source=thirdparty
@@ -13,4 +13,4 @@ service_port=${wizard_http_port}
 checkport=true
 ctl_stop=true
 disable_authorization_path=false
-changelog=1.0.7：bililive-go 自更新下载地址改为 GitHub 加速镜像优先（ghfast.top、gh-proxy.com），中转与 GitHub 官方兜底，解决国内更新卡在 0B/0B、速度极慢的问题。
+changelog=1.0.8：自更新下载同时下发 GitHub 官方 sha256，启动器安装前校验，加速镜像即使被篡改也无法安装；下载地址按 ghfast.top → gh-proxy.com → 官方中转 → GitHub 顺序尝试。

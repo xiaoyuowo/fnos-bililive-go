@@ -34,6 +34,7 @@ type ghAsset struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
 	Size               int64  `json:"size"`
+	Digest             string `json:"digest"`
 }
 
 type ghRelease struct {
@@ -301,6 +302,8 @@ func handleVersions(w http.ResponseWriter, r *http.Request) {
 				asset.BrowserDownloadURL,
 			},
 			Filename: asset.Name,
+			// 官方 sha256 一起下发：加速镜像理论上可以篡改内容，启动器会按这个值校验
+			SHA256: strings.TrimPrefix(asset.Digest, "sha256:"),
 		}
 		if current != "" {
 			payload.UpdateAvailable = compareVersion(payload.LatestVersion, current) > 0
