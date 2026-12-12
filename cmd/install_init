@@ -1,3 +1,79 @@
 #!/bin/bash
-# 安装前不做特权操作，保持脚本可重复执行。
-exit 0
+# 安装文件应用前执行：离线安装版先把镜像加载进 Docker。
+#
+# 背景：应用中心在“应用包文件应用后、install_callback 之前”就会执行
+# docker compose create，镜像不存在时它会去 GHCR 拉取——离线包就名不副实了。
+# 所以必须在 install_init 里、从应用包解压目录提前把镜像 load 好。
+#
+# 正常安装版没有 docker/image，脚本直接退出。
+set -uo pipefail
+LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
+
+log() {
+  printf '%s [image-preload] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG" 2>/dev/null || true
+}
+
+find_app_tgz() {
+  for base in "${TRIM_TEMP_TPKFILE:-}" "${TRIM_PKGINST_TEMP_DIR:-}"; do
+    [ -n "$base" ] || continue
+    if [ -f "$base/app.tgz" ]; then
+      printf '%s' "$base/app.tgz"
+      return 0
+    fi
+    if [ -f "$base/app/app.tgz" ]; then
+      printf '%s' "$base/app/app.tgz"
+      return 0
+    fi
+  done
+  return 1
+}
+
+APP_TGZ="$(find_app_tgz || true)"
+if [ -z "$APP_TGZ" ]; then
+  log "找不到 app.tgz（TRIM_TEMP_TPKFILE=${TRIM_TEMP_TPKFILE:-}），跳过离线镜像预加载"
+  exit 0
+fi
+
+TMP="$(mktemp -d /tmp/bgo-preload.XXXXXX 2>/dev/null)" || exit 0
+trap 'rm -rf "$TMP"' EXIT
+
+tar -xzf "$APP_TGZ" -C "$TMP" docker/image/bililivego-image.tar.gz docker/image/image.ref 2>/dev/null || {
+  log "包内没有离线镜像，跳过预加载"
+  exit 0
+}
+[ -f "$TMP/docker/image/image.ref" ] || exit 0
+IMAGE="$(head -1 "$TMP/docker/image/image.ref" | tr -d '[:space:]')"
+[ -n "$IMAGE" ] || exit 0
+
+DOCKER="$(command -v docker 2>/dev/null || true)"
+if [ -z "$DOCKER" ]; then
+  for p in /usr/bin/docker /usr/local/bin/docker /bin/docker; do
+    if [ -x "$p" ]; then
+      DOCKER="$p"
+      break
+    fi
+  done
+fi
+if [ -z "$DOCKER" ]; then
+  log "docker 不可用，无法预加载离线镜像（PATH=$PATH）"
+  exit 1
+fi
+
+if "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1; then
+  log "镜像已存在，跳过预加载：$IMAGE"
+  exit 0
+fi
+
+log "开始预加载离线镜像：$IMAGE（$(du -h "$TMP/docker/image/bililivego-image.tar.gz" 2>/dev/null | cut -f1)）"
+if "$DOCKER" load -i "$TMP/docker/image/bililivego-image.tar.gz" >> "$LOG" 2>&1; then
+  if "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1; then
+    log "离线镜像预加载完成：$IMAGE"
+    exit 0
+  fi
+  log "镜像加载结束但找不到 $IMAGE"
+  exit 1
+fi
+
+log "离线镜像预加载失败"
+"$DOCKER" info 2>&1 | head -6 >> "$LOG" 2>/dev/null || true
+exit 1
