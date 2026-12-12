@@ -1,10 +1,10 @@
 # 构建上下文为 app/ 目录：
 #   docker build -f app/docker/Dockerfile -t ghcr.io/xiaoyuowo/bililivego-fnos:0.0.1-dev app/
 ARG BILILIVE_REPO=https://github.com/bililive-go/bililive-go.git
-ARG BILILIVE_COMMIT=d92070a89cbd9880e014eecaa59cff489d32b41f
+ARG BILILIVE_COMMIT=275fd45f42b123a621c694227f38992e71367ca2
 # bgo 二进制自身的版本号必须是上游版本号：bgo 用它和自己的发布做比较来实现自更新。
 # 应用包版本（APP_VERSION）只用于包、面板与镜像标签，不能注入这里。
-ARG BILILIVE_VERSION=0.8.0-rc.11
+ARG BILILIVE_VERSION=0.8.4
 ARG APP_VERSION=0.0.1-dev
 ARG GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
 ARG NODE_VERSION=20.10.0

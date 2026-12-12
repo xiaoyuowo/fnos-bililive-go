@@ -14,10 +14,10 @@ IMAGE_TAG="${IMAGE_TAG:-${APP_VERSION}}"
 IMAGE="${IMAGE_REPO}:${IMAGE_TAG}"
 
 # 上游 bililive-go 的提交（固定在 Dockerfile 里构建，便于复现）
-BILILIVE_COMMIT="${BILILIVE_COMMIT:-d92070a89cbd9880e014eecaa59cff489d32b41f}"
+BILILIVE_COMMIT="${BILILIVE_COMMIT:-275fd45f42b123a621c694227f38992e71367ca2}"
 # 编译进 bgo 二进制的版本号，必须用上游的版本号，否则 bgo 内置的自更新会比较错误：
 # 若写成应用包版本（1.0.0），bgo 会认为比任何上游版本都新，永远检查不到更新。
-# 这里取该提交所在的上游发布版本（该提交在 v0.8.0-rc.11 之后、v0.8.0 之前）。
-BILILIVE_VERSION="${BILILIVE_VERSION:-0.8.0-rc.11}"
+# 这里取该提交对应的上游发布版本（当前固定在上游 v0.8.4）。
+BILILIVE_VERSION="${BILILIVE_VERSION:-0.8.4}"
 
 export APP_NAME APP_VERSION IMAGE_REPO IMAGE_TAG IMAGE BILILIVE_COMMIT BILILIVE_VERSION

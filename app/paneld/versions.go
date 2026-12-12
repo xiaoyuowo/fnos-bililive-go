@@ -291,8 +291,9 @@ func handleVersions(w http.ResponseWriter, r *http.Request) {
 	}
 	if asset := findAsset(latest, platform); asset != nil {
 		mirror := "https://bililive-go.com/remotetools/download?downloadurl=" + url.QueryEscape(asset.BrowserDownloadURL)
+		// 中转优先：GitHub Release 在国内经常连不上，bgo 的下载器会按顺序尝试
 		payload.Download = &versionDownload{
-			URLs:     []string{asset.BrowserDownloadURL, mirror},
+			URLs:     []string{mirror, asset.BrowserDownloadURL},
 			Filename: asset.Name,
 		}
 		if current != "" {

@@ -111,12 +111,14 @@ reset_stale_launcher_state() {
   [ -f "$BGO_VERSION_FILE" ] || return 0
   local image_ver active newer
   image_ver="$(tr -d '[:space:]' < "$BGO_VERSION_FILE")"
+  image_ver="${image_ver#v}"
   [ -n "$image_ver" ] || return 0
   # 用户主动选择「优先使用镜像内版本」时不做任何处理
   if grep -q '"prefer_entry_binary"[[:space:]]*:[[:space:]]*true' "$LAUNCHER_STATE" 2>/dev/null; then
     return 0
   fi
   active="$(sed -n 's/.*"active_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$LAUNCHER_STATE" | head -1)"
+  active="${active#v}"
   [ -n "$active" ] || return 0
   [ "$active" = "$image_ver" ] && return 0
   newer="$(printf '%s\n%s\n' "$active" "$image_ver" | sort -V | tail -1)"
