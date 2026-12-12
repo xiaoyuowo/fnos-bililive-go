@@ -1,0 +1,50 @@
+#!/bin/bash
+# Docker 应用的启动与停止由系统按 docker-project 处理，这里只做运行状态检查。
+# 通过统一网关 Socket 探测应用可用性，避免依赖 docker 命令权限。
+
+case "$1" in
+  start)
+    # 离线安装版：镜像被 docker 清理过时在启动前补加载。
+    # 正常安装版没有 app/docker/image，脚本自己会跳过；失败也不阻塞启动（compose 会去 registry 拉）。
+    APPDEST="${TRIM_APPDEST:-/var/apps/${TRIM_APPNAME:-bililivegofnos}}"
+    if [ -f "$APPDEST/scripts/image-load.sh" ]; then
+      bash "$APPDEST/scripts/image-load.sh" || true
+    fi
+    # 录制目录的挂载源是 @appconf/record 符号链接；缺失或悬空时容器会起不来，
+    # 这里只做修复，不重新决策（授权变化由 config/upgrade 回调处理）。
+    LINK="${TRIM_PKGETC:-/var/apps/${TRIM_APPNAME:-bililivegofnos}/etc}/record"
+    STATE="${LINK%/record}/record-dir.json"
+    if [ -L "$LINK" ] && [ ! -d "$LINK" ]; then
+      rm -f "$LINK" 2>/dev/null || true
+    elif [ -d "$LINK" ] && [ ! -L "$LINK" ]; then
+      rmdir "$LINK" 2>/dev/null || true
+    fi
+    if [ ! -e "$LINK" ] && [ ! -L "$LINK" ]; then
+      TARGET=""
+      if [ -f "$STATE" ]; then
+        TARGET="$(sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$STATE" | head -1)"
+      fi
+      [ -n "$TARGET" ] && [ -d "$TARGET" ] || TARGET="${TRIM_DATA_SHARE_PATHS%%:*}"
+      if [ -n "$TARGET" ] && [ -d "$TARGET" ]; then
+        ln -sfn "$TARGET" "$LINK" 2>/dev/null || true
+      fi
+    fi
+    exit 0
+    ;;
+  stop)
+    exit 0
+    ;;
+  status)
+    if curl -fsS --max-time 5 \
+      --unix-socket "${TRIM_APPDEST}/app.sock" \
+      -H 'X-Trim-Isadmin: true' \
+      http://localhost/app/bililivegofnos/api/info >/dev/null 2>&1; then
+      exit 0
+    fi
+    exit 3
+    ;;
+  *)
+    echo "Unknown command: $1" > "$TRIM_TEMP_LOGFILE"
+    exit 1
+    ;;
+esac

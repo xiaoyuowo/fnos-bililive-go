@@ -1,0 +1,22 @@
+# 容器默认配置，仅在 /etc/bililive-go/config.yml 不存在时使用。
+rpc:
+  enable: true
+  bind: 127.0.0.1:8081
+debug: false
+interval: 20
+out_put_path: /srv/bililive
+app_data_path: /appdata
+read_only_tool_folder: /opt/bililive/tools
+tool_root_folder: /appdata/tools
+log:
+  out_put_folder: /appdata/log
+  save_last_log: true
+  rotate_days: 7
+update:
+  # 上游有新版本时自动检查、自动下载到 /appdata（持久化），
+  # 应用更新仍然需要用户在界面里确认（可等录制结束再切），不会打断录制。
+  auto_check: true
+  check_interval_hours: 24
+  auto_download: true
+  include_prerelease: false
+live_rooms: []

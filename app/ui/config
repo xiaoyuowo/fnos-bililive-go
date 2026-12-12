@@ -1,0 +1,29 @@
+{
+  ".url": {
+    "bililivegofnos.main": {
+      "title": "Bililive-Go",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/bililivegofnos",
+      "gatewaySocket": "app.sock",
+      "url": "/app/bililivegofnos/",
+      "allUsers": false,
+      "control": {
+        "accessPerm": "readonly"
+      }
+    },
+    "bililivegofnos.direct": {
+      "title": "Bililive-Go（直连）",
+      "icon": "images/icon_{0}.png",
+      "type": "url",
+      "protocol": "http",
+      "port": "${wizard_http_port}",
+      "url": "/",
+      "allUsers": false,
+      "control": {
+        "accessPerm": "readonly"
+      }
+    }
+  }
+}

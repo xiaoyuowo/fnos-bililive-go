@@ -1,0 +1,2 @@
+# 统一使用 LF：生命周期脚本与容器内脚本需要在 Linux（fnOS）上直接执行
+* text=auto eol=lf

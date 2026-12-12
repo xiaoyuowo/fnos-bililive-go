@@ -1,0 +1,55 @@
+services:
+  bililive-go:
+    image: ghcr.io/xiaoyuowo/bililivego-fnos:0.0.1-dev
+    container_name: bililivegofnos
+    pull_policy: missing
+    restart: unless-stopped
+    init: true
+    user: "${TRIM_UID}:${TRIM_GID}"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - "no-new-privileges:false"
+    stop_grace_period: 30s
+    ports:
+      - "${wizard_http_port}:8080"
+    environment:
+      TZ: "${TRIM_SYS_TIMEZONE}"
+      IS_DOCKER: "true"
+      PUID: "${TRIM_UID}"
+      PGID: "${TRIM_GID}"
+      UMASK: "027"
+      HOME: /appdata
+      DIRECT_PORT: "${wizard_http_port}"
+      DIRECT_AUTH_USER: "${wizard_auth_user}"
+      DIRECT_AUTH_PASSWORD: "${wizard_auth_password}"
+      UPLOAD_LIMIT_MBPS: "${wizard_upload_limit_mbps}"
+      UPLOAD_LIMIT_DOMAINS: "${wizard_upload_limit_domains}"
+      # bgo 内置更新的版本源：由 paneld 用 GitHub Releases 生成（上游官方 API 停在 0.7.39）
+      VERSION_API_URL: "http://127.0.0.1:8082/api/versions"
+      # 录制目录的挂载源是 @appconf 里的符号链接 record，由 cmd/*_callback 指向
+      # 用户在「应用设置 → 可访问文件」里授权的目录（没有授权时指向应用共享目录）。
+      # 符号链接放在 @appconf，升级时不会被清空，所以升级后重建容器仍挂回同一个目录。
+      RECORD_HOST_DIR: "${TRIM_PKGETC}/record"
+    volumes:
+      - "${TRIM_PKGETC}:/etc/bililive-go:rw"
+      - "${TRIM_PKGVAR}:/appdata:rw"
+      - "${TRIM_PKGETC}/record:/srv/bililive:rw"
+      - "${TRIM_APPDEST}:/fnos:rw"
+      - "${TRIM_APPDEST}/panel:/srv/panel:ro"
+      - "${TRIM_PKGTMP}:/opt/bililive/tmp_for_exec:rw"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        # 免密白名单可能放行本机（127.0.0.1/32），此时直连入口返回 200 而不是 401，
+        # 所以只要求 nginx 有响应：200（免密）/ 401（要密码）/ 403 都算正常
+        - "curl -fsS http://127.0.0.1:8081/api/info >/dev/null && curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ | grep -qE '^(200|401|403)$'"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s

@@ -1,0 +1,15 @@
+appname=bililivegofnos
+version=1.0.3
+display_name=Bililive-Go
+desc=多平台直播录制工具，支持自动录制、直播监控与 Web 管理。
+source=thirdparty
+platform=x86
+maintainer=xiaoyuowo
+os_min_version=1.2.1200
+desktop_uidir=ui
+desktop_applaunchname=bililivegofnos.main
+service_port=${wizard_http_port}
+checkport=true
+ctl_stop=true
+disable_authorization_path=false
+changelog=1.0.3：统一网关的 app.sock 权限由 0666 收紧为 0660（属主 bililive-go），本机其他用户无法再直连 socket 伪造 X-Trim-Isadmin 绕过网关登录；网关以 root 连接，桌面与面板不受影响。README 补充「局域网」免密预设只覆盖 192.168.x.x 的说明，其他网段请用自定义。

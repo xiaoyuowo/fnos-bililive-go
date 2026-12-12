@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bililive-Go</title>
+  <link rel="stylesheet" href="/app/bililivegofnos/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Bililive-Go</h1>
+    <div class="topbar-actions">
+      <button id="refresh" type="button" class="ghost">刷新</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="overview">概览</button>
+    <button type="button" class="tab" data-tab="rooms">直播间</button>
+    <button type="button" class="tab" data-tab="network">网络与安全</button>
+    <button type="button" class="tab" data-tab="logs">日志</button>
+    <button type="button" class="tab" data-tab="storage">存储</button>
+    <button type="button" class="tab" data-tab="advanced">高级</button>
+  </nav>
+
+  <main>
+    <section id="tab-overview" class="panel active">
+      <div class="cards">
+        <div class="card"><div class="card-label">版本</div><div class="card-value" id="ov-version">-</div><div class="card-sub" id="ov-bgo-version"></div></div>
+        <div class="card"><div class="card-label">直播间</div><div class="card-value" id="ov-total">-</div></div>
+        <div class="card"><div class="card-label">监听中</div><div class="card-value" id="ov-listening">-</div></div>
+        <div class="card"><div class="card-label">录制中</div><div class="card-value" id="ov-recording">-</div></div>
+        <div class="card"><div class="card-label">录制文件</div><div class="card-value" id="ov-files">-</div></div>
+        <div class="card"><div class="card-label">磁盘剩余</div><div class="card-value" id="ov-free">-</div></div>
+      </div>
+
+      <div class="block net-block">
+        <div class="block-head">
+          <h2>实时网速</h2>
+          <span class="hint">bililivego 当前网速</span>
+        </div>
+        <div class="net-grid">
+          <div class="net-tile">
+            <div class="net-label"><span class="dot rx"></span>下行（下载）</div>
+            <div class="net-value"><span id="net-rx">-</span><small>/s</small></div>
+            <div class="net-total">累计 <span id="net-rx-total">-</span></div>
+          </div>
+          <div class="net-tile">
+            <div class="net-label"><span class="dot tx"></span>上行（上传）</div>
+            <div class="net-value"><span id="net-tx">-</span><small>/s</small></div>
+            <div class="net-total">累计 <span id="net-tx-total">-</span></div>
+          </div>
+          <div class="net-chart-box">
+            <svg id="net-chart" class="net-chart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="最近 60 秒网速曲线"></svg>
+            <div class="net-foot">
+              <span class="hint">最近 60 秒</span>
+              <span class="hint" id="net-peak">峰值 -</span>
+            </div>
+          </div>
+        </div>
+        <p class="hint">统计的是本容器（Docker）网卡，不含回环；每秒采样一次，上行限速只影响上传方向。</p>
+      </div>
+      <div class="info-grid">
+        <div class="block">
+          <h2>访问方式</h2>
+          <div class="entry-actions">
+            <a id="ov-open-full" class="btn" href="#" target="_blank" rel="noreferrer" role="button">打开完整界面</a>
+          </div>
+          <p class="hint" id="ov-conn-note"></p>
+          <p class="hint">完整界面是 bililive-go 自带的 Web 界面，需要直连用户名和密码，免密范围在「网络与安全」里设置。面板会自己判断该打开哪个入口：内网访问用「主机:端口」，fnConnect 远程访问用三级域名（地址里不暴露端口）。</p>
+        </div>
+
+      <div class="block">
+        <h2>网络与安全</h2>
+        <p>上行限速：<span id="ov-limit">-</span></p>
+        <p>独立端口免密范围：<span id="ov-bypass">-</span></p>
+        <p class="hint">两项都可以在「网络与安全」页直接修改并立即生效。</p>
+      </div>
+
+      </div>
+
+      <div class="block status-block">
+        <div class="block-head">
+          <h2>运行状态</h2>
+          <span class="hint" id="ov-status-summary">-</span>
+        </div>
+        <div class="status-grid">
+          <div class="ring-box">
+            <svg id="ov-ring" class="ring" viewBox="0 0 120 120" role="img" aria-label="直播间状态占比"></svg>
+            <div class="ring-legend">
+              <div><span class="dot rec"></span>录制中 <b id="ov-leg-rec">0</b></div>
+              <div><span class="dot listen"></span>监听待开播 <b id="ov-leg-wait">0</b></div>
+              <div><span class="dot idle"></span>未监听 <b id="ov-leg-idle">0</b></div>
+            </div>
+          </div>
+          <div class="rec-box">
+            <h3>正在录制</h3>
+            <div id="ov-rec-list" class="rec-list"></div>
+            <h3 class="wait-title">监听中，等待开播</h3>
+            <div id="ov-wait-list" class="chip-list"></div>
+          </div>
+        </div>
+        <div class="status-rows">
+          <div class="status-row"><span class="dot ok" id="ov-tools-dot"></span><span class="status-key">内置工具</span><span class="status-val" id="ov-tools">-</span></div>
+          <div class="status-row"><span class="dot ok" id="ov-record-dot"></span><span class="status-key">录制目录</span><span class="status-val" id="ov-record">-</span></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>最近录制文件</h2>
+        <table class="table compact">
+          <thead><tr><th>文件</th><th>大小</th><th>时间</th></tr></thead>
+          <tbody id="ov-recent"><tr><td colspan="3" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-rooms" class="panel">
+      <form id="add-form" class="add-form">
+        <input id="add-url" type="text" placeholder="直播间地址，例如 https://live.bilibili.com/123" required>
+        <label class="checkbox"><input id="add-listen" type="checkbox" checked> 立即监听</label>
+        <button type="submit">添加</button>
+      </form>
+
+      <table class="table">
+        <thead>
+          <tr><th>平台</th><th>主播</th><th>房间</th><th>状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="rooms-body">
+          <tr><td colspan="5" class="empty">加载中…</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="tab-network" class="panel">
+      <form id="net-form" class="block">
+        <h2>上行限速</h2>
+        <div class="field">
+          <label for="limit-mbps">限速值（Mbps，填 0 表示不限速）</label>
+          <input id="limit-mbps" type="text" inputmode="numeric" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="limit-domains">只对这些域名或 IP/CIDR 限速（逗号分隔）</label>
+          <textarea id="limit-domains" class="small" spellcheck="false"></textarea>
+          <p class="hint">域名会定期解析成 IP 后生效。直播流的 CDN 域名是动态的，需要时把实际域名或 IP 段补进来；未列入的目标不受影响。</p>
+          <p class="hint" id="limit-app-note"></p>
+        </div>
+
+        <h2>独立端口免密范围</h2>
+        <fieldset class="field">
+          <legend>谁可以不带用户名密码访问完整界面</legend>
+          <label><input type="radio" name="bypass" value="none"> 关闭（所有人都需要用户名和密码）</label>
+          <label><input type="radio" name="bypass" value="lan"> 局域网免密（本机 + 192.168.0.0/16）</label>
+          <label><input type="radio" name="bypass" value="all"> 全部免密（0.0.0.0/0）</label>
+          <label><input type="radio" name="bypass" value="custom"> 自定义 IP 或网段</label>
+          <textarea id="bypass-custom" class="small" spellcheck="false" placeholder="每行或用逗号分隔一个 IP 或 CIDR&#10;例如：10.0.0.0/8&#10;172.16.0.0/12&#10;192.168.1.0/24"></textarea>
+          <p class="hint">预设只覆盖本机与 192.168.0.0/16。如果你的局域网是 10.0.0.0/8、172.16.0.0/12 这类一/二级网段，请在这里填写；填了这里就以这里为准，想同时保留 192.168 免密就把它一起写上。切换到「自定义」时会自动填入预设网段，改完记得保存。</p>
+          <p class="warn">免密按容器看到的来源地址判断。NAS 本机与 fnConnect 远程访问都以 Docker 网关地址进入容器，已被强制排除，始终需要用户名和密码。全部免密仍会把管理界面暴露给任何能连到该端口的人。</p>
+        </fieldset>
+
+        <div class="form-actions">
+          <button type="submit">保存并立即生效</button>
+          <button id="net-reload" type="button" class="ghost">重新载入</button>
+        </div>
+      </form>
+
+      <div class="block">
+        <h2>当前生效状态</h2>
+        <p id="net-status">-</p>
+        <p class="hint" id="net-status-detail"></p>
+      </div>
+    </section>
+
+    <section id="tab-logs" class="panel">
+      <div class="block">
+        <div class="add-form">
+          <select id="log-file"></select>
+          <select id="log-lines">
+            <option value="200">最近 200 行</option>
+            <option value="500" selected>最近 500 行</option>
+            <option value="2000">最近 2000 行</option>
+          </select>
+          <button id="log-refresh" type="button">刷新</button>
+          <label class="checkbox"><input id="log-auto" type="checkbox"> 自动刷新（10 秒）</label>
+          <a id="log-download" class="link" href="#" download>下载日志</a>
+        </div>
+        <pre id="log-content" class="log">加载中…</pre>
+      </div>
+    </section>
+
+    <section id="tab-storage" class="panel">
+      <div class="cards">
+        <div class="card"><div class="card-label">录制文件</div><div class="card-value" id="st-files">-</div></div>
+        <div class="card"><div class="card-label">占用空间</div><div class="card-value" id="st-used">-</div></div>
+        <div class="card"><div class="card-label">磁盘剩余</div><div class="card-value" id="st-free">-</div></div>
+        <div class="card"><div class="card-label">磁盘总量</div><div class="card-value" id="st-total">-</div></div>
+      </div>
+
+      <div class="block">
+        <h2>录制目录</h2>
+        <p>宿主机路径：<code id="st-host-path">-</code></p>
+        <p class="hint" id="st-record-note"></p>
+        <p class="hint">更换方法：在「应用设置 → 可访问文件」里点选授权目标目录（应用使用第一个可写的授权目录），或在「应用设置 → 运行设置」的「录制目录」里填写已授权的完整路径，保存并重启后生效。录制文件不放在应用自身的更新目录里，升级或卸载应用都不会动它，已选目录在升级后也不会退回共享目录。更换目录后，原目录里的录像不会自动迁移，需要自行复制。</p>
+      </div>
+
+      <div class="block">
+        <h2>目录占用</h2>
+        <table class="table compact">
+          <thead><tr><th>目录</th><th>文件数</th><th>大小</th></tr></thead>
+          <tbody id="st-dirs"><tr><td colspan="3" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="block">
+        <h2>最大的文件</h2>
+        <table class="table compact">
+          <thead><tr><th>文件</th><th>大小</th><th>时间</th></tr></thead>
+          <tbody id="st-largest"><tr><td colspan="3" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-advanced" class="panel">
+      <details class="block" id="adv-details">
+        <summary>原始配置（高级）</summary>
+        <p class="hint">这里编辑的是 bililive-go 的原始配置（config.yml），改错可能导致录制异常。日常设置请用「网络与安全」页。部分配置需要重新开始监听或重启应用才会生效。</p>
+        <textarea id="config-text" spellcheck="false"></textarea>
+        <div class="form-actions">
+          <button id="config-save" type="button">保存配置</button>
+          <button id="config-reload" type="button" class="ghost">重新载入</button>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app/bililivegofnos/app.js"></script>
+</body>
+</html>

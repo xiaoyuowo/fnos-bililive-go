@@ -1,0 +1,8 @@
+#!/bin/bash
+# 卸载清理。实测飞牛 fnOS 卸载时默认保留 @appconf / @appdata / @appshare，
+# 重新安装后会直接复用，因此这里不做任何删除，避免误伤用户数据。
+#
+# 注意：本应用不提供 wizard/uninstall。带卸载向导的包无法用 appcenter-cli 卸载
+# （CLI 会要求改用 Web UI），会明显拖慢本地迭代；需要彻底清理数据时，
+# 在确认不再需要后手动删除 /vol*/@appconf/<appname> 与 /vol*/@appdata/<appname>。
+exit 0

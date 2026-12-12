@@ -1,0 +1,17 @@
+#!/bin/bash
+# 升级后：配置（@appconf）、应用数据（@appdata）与录制目录都保持原路径。
+# 录制目录的挂载源是 @appconf/record 符号链接，升级不清空；这里只按当前授权重新确认一次。
+# 离线安装版还要在升级后补走一次镜像加载：新版本镜像标签变了，容器才能用上新镜像。
+# 注意：应用中心升级时先重建容器再跑本回调，所以挂载源必须放在 @appconf，不能靠 docker/.env。
+set -uo pipefail
+APPDEST="${TRIM_APPDEST:-/var/apps/${TRIM_APPNAME:-bililivegofnos}}"
+
+if [ -f "$APPDEST/scripts/image-load.sh" ]; then
+  bash "$APPDEST/scripts/image-load.sh" || true
+fi
+
+SCRIPT="${APPDEST}/scripts/record-dir.sh"
+if [ -f "$SCRIPT" ]; then
+  bash "$SCRIPT" upgrade || true
+fi
+exit 0
