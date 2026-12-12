@@ -1,5 +1,5 @@
 appname=bililivegofnos
-version=1.0.4
+version=1.0.5
 display_name=Bililive-Go
 desc=多平台直播录制工具，支持自动录制、直播监控与 Web 管理。
 source=thirdparty
@@ -12,4 +12,4 @@ service_port=${wizard_http_port}
 checkport=true
 ctl_stop=true
 disable_authorization_path=false
-changelog=1.0.4：卸载时可选「保留数据」或「清除应用数据」；清除只清空 @appdata/@appconf/@apphome/@appshare 里的内容并保留目录壳（与商店应用一致），授权目录里的录制文件不受影响。
+changelog=1.0.5：独立端口改为按访问地址分流——用域名访问（fnConnect 三级域名、自定义域名）一律需要用户名密码，用 IP 或 localhost 访问才适用免密白名单；去掉了对 Docker 网关地址的一刀切 deny，本机访问现在也能按白名单免密。CI 的 GitHub Actions 升级到 Node 24 版本：actions/checkout v7、docker/setup-buildx-action v4、docker/login-action v4、docker/build-push-action v7、actions/upload-artifact v7、softprops/action-gh-release v3。

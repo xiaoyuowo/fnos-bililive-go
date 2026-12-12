@@ -150,12 +150,12 @@
         <fieldset class="field">
           <legend>谁可以不带用户名密码访问完整界面</legend>
           <label><input type="radio" name="bypass" value="none"> 关闭（所有人都需要用户名和密码）</label>
-          <label><input type="radio" name="bypass" value="lan"> 局域网免密（本机 + 192.168.0.0/16）</label>
-          <label><input type="radio" name="bypass" value="all"> 全部免密（0.0.0.0/0）</label>
+          <label><input type="radio" name="bypass" value="lan"> 局域网免密（192.168.0.0/16）</label>
+          <label><input type="radio" name="bypass" value="all"> 全部 IP 免密（0.0.0.0/0，域名访问仍要密码）</label>
           <label><input type="radio" name="bypass" value="custom"> 自定义 IP 或网段</label>
           <textarea id="bypass-custom" class="small" spellcheck="false" placeholder="每行或用逗号分隔一个 IP 或 CIDR&#10;例如：10.0.0.0/8&#10;172.16.0.0/12&#10;192.168.1.0/24"></textarea>
-          <p class="hint">预设只覆盖本机与 192.168.0.0/16。如果你的局域网是 10.0.0.0/8、172.16.0.0/12 这类一/二级网段，请在这里填写；填了这里就以这里为准，想同时保留 192.168 免密就把它一起写上。切换到「自定义」时会自动填入预设网段，改完记得保存。</p>
-          <p class="warn">免密按容器看到的来源地址判断。NAS 本机与 fnConnect 远程访问都以 Docker 网关地址进入容器，已被强制排除，始终需要用户名和密码。全部免密仍会把管理界面暴露给任何能连到该端口的人。</p>
+          <p class="hint">按访问地址分流：用域名访问（fnConnect 三级域名、自定义域名）一律需要密码；只有用 IP 或 localhost 访问时才适用这里的免密范围。预设只覆盖 192.168.0.0/16，局域网是 10.x / 172.x 时请选「自定义」填实际网段。NAS 本机访问端口时源地址是 Docker 网关（例如 172.21.0.1），要让本机也免密就选「全部」或把这个地址加进自定义。</p>
+          <p class="warn">「全部 IP 免密」会把完整界面暴露给任何能用 IP 连到该端口的人；域名访问（fnConnect 远程）不受影响，始终需要用户名和密码。</p>
         </fieldset>
 
         <div class="form-actions">

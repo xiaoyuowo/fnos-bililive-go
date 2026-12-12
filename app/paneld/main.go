@@ -326,34 +326,12 @@ func validate(s *Settings) error {
 	return nil
 }
 
-// defaultGateway 读取容器的默认网关（Docker 网桥地址）。
-// NAS 本机与 fnConnect 远程访问都以这个地址进入容器，
-// 免密白名单必须先排除它，否则「局域网免密」会把远程访问一并放开。
-func defaultGateway() string {
-	data, err := os.ReadFile("/proc/net/route")
-	if err != nil {
-		return ""
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) < 3 || fields[0] == "Iface" || fields[1] != "00000000" {
-			continue
-		}
-		gw, err := strconv.ParseUint(fields[2], 16, 32)
-		if err != nil || gw == 0 {
-			continue
-		}
-		return net.IPv4(byte(gw), byte(gw>>8), byte(gw>>16), byte(gw>>24)).String()
-	}
-	return ""
-}
-
+// writeLanBypass 生成独立端口的免密白名单。
+// nginx 侧按 Host 分流：域名入口（fnConnect/自定义域名）走单独 server，永远要密码；
+// 只有 IP/localhost 入口才 include 这个文件，所以这里只写用户白名单，不再需要
+// 排除 Docker 网关地址。
 func writeLanBypass(list []string) error {
 	var b bytes.Buffer
-	// nginx 的 allow/deny 按出现顺序取第一条匹配，网关必须排在用户白名单之前
-	if gw := defaultGateway(); gw != "" {
-		fmt.Fprintf(&b, "deny %s;\n", gw)
-	}
 	for _, entry := range list {
 		fmt.Fprintf(&b, "allow %s;\n", entry)
 	}
@@ -612,7 +590,6 @@ func (s *Server) statePayload() map[string]any {
 		"tc":              readTcStatus(),
 		"direct_port":     envOr("DIRECT_PORT", ""),
 		"lan_bypass":      settings.LanBypass,
-		"bypass_excluded": defaultGateway(),
 		"btools_ready":    btoolsReady(),
 		// 应用设置里的限速值：面板值与它不同也不会被覆盖，除非应用设置本身改了
 		"app_limit_mbps":    envOr("UPLOAD_LIMIT_MBPS", ""),
