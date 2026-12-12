@@ -1,0 +1,28 @@
+[
+  {
+    "stepTitle": "卸载 Bililive-Go",
+    "items": [
+      {
+        "type": "radio",
+        "field": "wizard_uninstall_data",
+        "label": "应用数据如何处理",
+        "initValue": "keep",
+        "options": [
+          {
+            "label": "保留数据（推荐）",
+            "value": "keep"
+          },
+          {
+            "label": "清除应用数据",
+            "value": "delete"
+          }
+        ],
+        "helpText": "「清除」只清空应用数据目录里的内容（配置、日志、下载的工具、自更新版本），目录本身会保留；录制文件在「可访问文件」授权目录里的不会被删除。"
+      },
+      {
+        "type": "tips",
+        "helpText": "保留数据时，重新安装会沿用原来的配置与录制目录设置。"
+      }
+    ]
+  }
+]

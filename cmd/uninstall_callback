@@ -1,8 +1,46 @@
 #!/bin/bash
-# 卸载清理。实测飞牛 fnOS 卸载时默认保留 @appconf / @appdata / @appshare，
-# 重新安装后会直接复用，因此这里不做任何删除，避免误伤用户数据。
+# 卸载：按卸载向导的选择处理应用数据。
 #
-# 注意：本应用不提供 wizard/uninstall。带卸载向导的包无法用 appcenter-cli 卸载
-# （CLI 会要求改用 Web UI），会明显拖慢本地迭代；需要彻底清理数据时，
-# 在确认不再需要后手动删除 /vol*/@appconf/<appname> 与 /vol*/@appdata/<appname>。
+# 与飞牛应用商店里的应用一致：即使选择「清除应用数据」，也只清空目录内容，
+# 保留 @appdata/@appconf/@apphome/@appshare 的顶层目录壳；
+# @appconf 里的 installer-variables 属于系统安装参数，同样保留。
+# 录制文件在「可访问文件」授权目录里，不在这些目录中，不会被删除。
+set -uo pipefail
+
+choice="${wizard_uninstall_data:-keep}"
+case "$choice" in
+  delete|clear|remove) ;;
+  *) exit 0 ;;
+esac
+
+APP="${TRIM_APPNAME:-bililivegofnos}"
+APPDATA="${TRIM_PKGVAR:-/var/apps/$APP/var}"
+APPCONF="${TRIM_PKGETC:-/var/apps/$APP/etc}"
+APPHOME="${TRIM_PKGHOME:-/var/apps/$APP/home}"
+APPSHARE="${TRIM_DATA_SHARE_PATHS%%:*}"
+LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
+
+log() {
+  printf '%s [uninstall] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG" 2>/dev/null || true
+}
+
+# 清空目录内容但保留目录本身；keep 指定需要保留的条目名
+clear_contents() {
+  local dir="$1" keep="${2:-}"
+  [ -d "$dir" ] || return 0
+  if [ -n "$keep" ]; then
+    find "$dir" -mindepth 1 -maxdepth 1 ! -name "$keep" -exec rm -rf {} + 2>/dev/null || true
+  else
+    find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+  fi
+  log "已清空 ${dir} 的内容（保留目录）"
+}
+
+log "用户选择清除应用数据（保留目录壳）"
+clear_contents "$APPDATA"
+clear_contents "$APPCONF" installer-variables
+clear_contents "$APPHOME"
+if [ -n "$APPSHARE" ]; then
+  clear_contents "$APPSHARE"
+fi
 exit 0
