@@ -60,7 +60,7 @@ if ! grep -q "^    image: $IMAGE$" "$STAGE/app/docker/docker-compose.yaml"; then
 fi
 
 # 面板显示包版本（应用中心里的版本），不再照抄镜像内版本
-printf '{\n  "version": "%s"\n}\n' "$APP_VERSION" > "$STAGE/app/panel/version.json"
+printf '{\n  "version": "%s"\n}\n' "${PANEL_VERSION:-$APP_VERSION}" > "$STAGE/app/panel/version.json"
 chmod 0644 "$STAGE/app/panel/version.json"
 
 # ---------- 离线版：把镜像打进包 ----------

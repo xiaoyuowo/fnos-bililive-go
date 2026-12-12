@@ -63,6 +63,20 @@ a {
   text-decoration: none;
 }
 
+a.ghost-link {
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 7px 14px;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+a.ghost-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 a:hover {
   text-decoration: underline;
 }
