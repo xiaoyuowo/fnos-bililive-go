@@ -292,15 +292,16 @@ func handleVersions(w http.ResponseWriter, r *http.Request) {
 	}
 	if asset := findAsset(latest, platform); asset != nil {
 		mirror := "https://bililive-go.com/remotetools/download?downloadurl=" + url.QueryEscape(asset.BrowserDownloadURL)
-		// bgo 的下载器按顺序尝试，前一个地址无响应时会一直卡住（界面 NaN MB/s），
-		// 所以把实测可用的 GitHub 加速镜像放最前面，中转与 GitHub 官方兜底。
+		// bgo 的下载器按顺序尝试且不会自动超时切换，卡在慢源上就一直是 0B/0B。
+		// 所以先在本机把候选源各探测一次，把「可用且最快」的排到前面再返回。
+		candidates := []string{
+			mirror,
+			"https://ghfast.top/" + asset.BrowserDownloadURL,
+			"https://gh-proxy.com/" + asset.BrowserDownloadURL,
+			asset.BrowserDownloadURL,
+		}
 		payload.Download = &versionDownload{
-			URLs: []string{
-				"https://ghfast.top/" + asset.BrowserDownloadURL,
-				"https://gh-proxy.com/" + asset.BrowserDownloadURL,
-				mirror,
-				asset.BrowserDownloadURL,
-			},
+			URLs:     orderDownloadURLs(candidates),
 			Filename: asset.Name,
 			// 官方 sha256 一起下发：加速镜像理论上可以篡改内容，启动器会按这个值校验
 			SHA256: strings.TrimPrefix(asset.Digest, "sha256:"),
@@ -333,4 +334,74 @@ func truncate(s string, max int) string {
 		return s
 	}
 	return s[:max] + "..."
+}
+
+// ---------- 下载源探测 ----------
+
+type urlOrderEntry struct {
+	urls []string
+	at   time.Time
+}
+
+var urlOrderCache = struct {
+	sync.Mutex
+	m map[string]urlOrderEntry
+}{m: make(map[string]urlOrderEntry)}
+
+const urlOrderTTL = 10 * time.Minute
+
+// orderDownloadURLs 按「可用优先、延迟升序」给下载源排序，并缓存 10 分钟。
+// bgo 的下载器按顺序尝试且不会自动超时切换，先在本机探测能避免卡在慢源上。
+func orderDownloadURLs(urls []string) []string {
+	key := strings.Join(urls, "|")
+	urlOrderCache.Lock()
+	if e, ok := urlOrderCache.m[key]; ok && time.Since(e.at) < urlOrderTTL {
+		cached := e.urls
+		urlOrderCache.Unlock()
+		return cached
+	}
+	urlOrderCache.Unlock()
+
+	type probe struct {
+		idx  int
+		ok   bool
+		cost time.Duration
+	}
+	client := &http.Client{Timeout: 2 * time.Second}
+	ch := make(chan probe, len(urls))
+	for i, u := range urls {
+		go func(i int, u string) {
+			start := time.Now()
+			req, err := http.NewRequest(http.MethodGet, u, nil)
+			if err != nil {
+				ch <- probe{idx: i}
+				return
+			}
+			req.Header.Set("Range", "bytes=0-0")
+			resp, err := client.Do(req)
+			cost := time.Since(start)
+			if err == nil && resp != nil {
+				resp.Body.Close()
+			}
+			ch <- probe{idx: i, ok: err == nil && resp != nil && resp.StatusCode < 400, cost: cost}
+		}(i, u)
+	}
+	res := make([]probe, 0, len(urls))
+	for range urls {
+		res = append(res, <-ch)
+	}
+	sort.SliceStable(res, func(a, b int) bool {
+		if res[a].ok != res[b].ok {
+			return res[a].ok
+		}
+		return res[a].cost < res[b].cost
+	})
+	out := make([]string, 0, len(urls))
+	for _, p := range res {
+		out = append(out, urls[p.idx])
+	}
+	urlOrderCache.Lock()
+	urlOrderCache.m[key] = urlOrderEntry{urls: out, at: time.Now()}
+	urlOrderCache.Unlock()
+	return out
 }
