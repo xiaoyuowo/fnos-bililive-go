@@ -1,113 +1,139 @@
-# Bililive-Go for fnOS
+<p align="center">
+  <img src="ICON_256.PNG" width="120" alt="Bililive-Go for fnOS">
+</p>
 
-把 [bililive-go](https://github.com/bililive-go/bililive-go) 打包成飞牛 fnOS 应用：一个容器里同时跑 bililive-go、nginx 和轻量管理面板，桌面用统一网关、局域网/远程用独立端口，录制文件走 fnOS 官方目录授权。
+<h1 align="center">Bililive-Go for fnOS</h1>
 
-## 功能
+<p align="center">
+  <strong>为飞牛 fnOS 打造的多平台直播录制应用</strong><br>
+  集成 bililive-go、中文管理面板、录像管理与网络安全设置
+</p>
 
-- 多平台直播录制（B 站、抖音、斗鱼、虎牙、快手、YY、AcFun、微博、SOOP 等，取决于上游）
-- 桌面入口走 fnOS 统一网关（管理员免密、带登录态）；独立端口入口带 Basic Auth，可配置局域网免密白名单
-- 面板：运行状态图形化、直播监控、录像文件、日志、存储、按域名限速
-- 录制目录使用「应用设置 → 可访问文件」授权的目录，通过符号链接挂载，升级应用不丢配置、不换目录
-- bililive-go 自更新：新版本下载到应用数据目录并持久化，容器重启、应用升级后继续使用
+<p align="center">
+  <a href="https://github.com/xiaoyuowo/fnos-bililive-go/releases/latest"><img src="https://img.shields.io/github/v/release/xiaoyuowo/fnos-bililive-go?style=flat-square" alt="Release"></a>
+  <a href="https://github.com/xiaoyuowo/fnos-bililive-go"><img src="https://img.shields.io/badge/fnOS-%E2%89%A5%201.2.1200-blue?style=flat-square" alt="fnOS"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-green?style=flat-square" alt="License"></a>
+</p>
+
+<p align="center">
+  <strong><a href="https://github.com/xiaoyuowo/fnos-bililive-go/releases/latest">下载最新版</a></strong> ·
+  <strong><a href="#安装">安装指南</a></strong> ·
+  <strong><a href="#快速上手">快速上手</a></strong> ·
+  <strong><a href="https://github.com/xiaoyuowo/fnos-bililive-go/issues">问题反馈</a></strong>
+</p>
+
+---
+
+将 [bililive-go](https://github.com/bililive-go/bililive-go) 封装为可直接安装的 fnOS 应用，无需手动维护 Docker 容器。打开桌面图标即可添加直播间、查看录制状态和管理录像，也可以进入 bililive-go 完整 Web 界面使用全部功能。
+
+> 本项目是第三方 fnOS 打包与适配，并非 bililive-go 或飞牛官方产品。支持的直播平台与录制能力取决于 bililive-go 上游及各平台接口。
+
+## 功能特性
+
+- **多平台直播录制**：支持哔哩哔哩、抖音、斗鱼、虎牙、快手、YY、AcFun、微博、SOOP 等平台，可自动监听开播状态。
+- **fnOS 中文管理面板**：集中查看直播间、实时网速、录制文件、磁盘空间、日志和存储统计。
+- **完整 bililive-go 界面**：提供直播间、Cookie、弹幕、文件、任务队列、调度器与录制设置等上游功能。
+- **内网与远程访问**：局域网通过独立端口访问，远程可通过 fnConnect 进入，无需手动寻找对应入口。
+- **网络与访问控制**：支持按域名或 IP/CIDR 限制上行流量，并提供 Basic Auth 和可配置的 IP 免密范围。
+- **数据持久化**：配置、日志、录像和自更新版本在重启或升级后保留；bililive-go 可在界面内独立更新。
+
+## 界面预览
+
+### fnOS 管理面板
+
+![fnOS 管理面板](screenshots/01-overview.png)
+
+| bililive-go 完整界面 | fnOS 应用设置 |
+| --- | --- |
+| ![bililive-go 监控列表](screenshots/04-bgo-monitor.png) | ![fnOS 应用运行设置](screenshots/05-fnos-settings.png) |
 
 ## 安装
 
-在飞牛 fnOS「应用中心 → 手动安装」里选择 `.fpk`。安装包有两个版本，功能完全一样：
+### 环境要求
 
-| 文件 | 说明 |
+- x86_64 架构的飞牛 fnOS
+- fnOS **1.2.1200 或更高版本**
+- 足够的录像存储空间
+
+### 下载安装包
+
+前往 [Releases](https://github.com/xiaoyuowo/fnos-bililive-go/releases/latest) 下载 `.fpk`，两种安装包功能相同：
+
+| 安装包 | 适用场景 |
 | --- | --- |
-| `bililivegofnos-<版本>.fpk` | 正常安装版，安装/升级时从 GHCR 拉取镜像 `ghcr.io/xiaoyuowo/bililivego-fnos:<版本>` |
-| `bililivegofnos-<版本>-offline.fpk` | 离线安装版，镜像已经打进安装包，安装时自动 `docker load`，适合访问不了 ghcr.io 的设备 |
+| `bililivegofnos-<版本>.fpk` | 正常安装版，安装或升级时从 GHCR 拉取镜像，体积较小。 |
+| `bililivegofnos-<版本>-offline.fpk` | 离线安装版，已内置镜像，适合无法访问 GHCR 或需要离线部署的设备。 |
 
-安装向导里需要填：Web 端口（默认 18080）、直连用户名与密码（至少 8 位）、上行限速、录制目录（可留空）。
+### 安装到 fnOS
 
-安装完成后：
+1. 打开 **应用中心 → 手动安装**，选择下载的 `.fpk`。
+2. 按向导设置 Web 端口、直连用户名和密码；密码至少 8 位，Web 端口默认为 `18080`。
+3. 上行限速和录制目录可先保持默认，安装后均可修改。
+4. 安装完成后，点击桌面的 **Bililive-Go** 图标打开管理面板。
 
-- 桌面图标「Bililive-Go」打开统一网关面板
-- 面板里的「打开完整界面」会自己判断当前是内网还是 fnConnect 远程访问，打开对应的 bililive-go 界面
-- 局域网直连：`http://<NAS IP>:<端口>/`，用向导里的用户名密码登录
+## 快速上手
 
-## 直连端口与免密
+1. **添加直播间**：进入「直播间」，粘贴直播间地址，例如 `https://live.bilibili.com/123`，选择是否立即监听并添加。
+2. **查看状态与录像**：在「概览」查看监听、录制和网速，在「存储」查看录像文件及空间占用。
+3. **使用完整功能**：点击「概览 → 打开完整界面」，进入 bililive-go 设置、文件、弹幕、任务队列和更新页面。
 
-独立端口入口按**访问地址**分流（nginx 两个 server 块）：
+### 访问方式
 
-- **域名访问**（fnConnect 三级域名、自定义域名）：一律要用户名密码，不受免密设置影响；
-- **IP / localhost 访问**（局域网、NAS 本机）：按「免密范围」判断，命中白名单直接放行，否则要密码。
-
-面板「网络与安全」里可以设置免密范围（局域网 / 全部 IP / 自定义 IP 或网段）。几个细节：
-
-- 「局域网」预设是 `192.168.0.0/16`；局域网是 `10.x` / `172.x` 网段时请选「自定义」填实际网段（例如 `172.23.0.0/16`）；
-- NAS 本机经端口访问时源地址是 Docker 网关（例如 `172.21.0.1`），要让本机也免密，就选「全部 IP 免密」或把这个地址加进自定义；
-- 「全部 IP 免密」只影响用 IP 访问的人，域名访问（fnConnect 远程）仍然需要密码。
-
-直连密码在容器的 `/tmp/htpasswd` 里以 **bcrypt（`$2y$`，cost 10）** 哈希存储，文件在 tmpfs、权限 0600、不落盘；
-容器启动时用向导里的密码即时生成。
-
-注意：直连端口是 HTTP，Basic Auth 的凭据在链路上是 base64（等同明文），同一局域网内可被抓包看到；
-远程访问请走 fnConnect（HTTPS）。
-
-## 升级
-
-在应用中心直接升级应用包即可。配置在 `@appconf`、数据与录制目录在 `@appdata` 和授权目录，升级不会动它们。
-
-> 离线安装版升级时，新镜像会在升级回调里 `docker load`；如果应用中心先启动容器导致起不来，点一次应用中心的「重启」即可。
->
-> 注意：安装过程失败时飞牛会回滚，并清空 `@appconf` / `@appdata`（平台行为，不是本应用删的）。重装前请确认镜像可拉取，离线安装版会自带镜像，更稳妥。
-
-## 卸载
-
-卸载时应用中心会询问「应用数据如何处理」：
-
-- **保留数据（默认）**：`@appconf`、`@appdata`（配置、日志、下载的工具、自更新版本）全部保留，重新安装后沿用；
-- **清除应用数据**：只清空这些目录里的内容，目录本身保留（与商店应用一致），`@appconf` 里的 `installer-variables` 也会保留。
-
-两种情况都**不会删除录制文件**：录像在「可访问文件」授权的目录里，卸载流程不碰它；
-如果录制目录用的是应用共享目录（没有授权目录时的回退位置），该共享目录里的内容会被「清除应用数据」清空。
-
-## 关于 bililive-go 自更新
-
-应用包里的 bililive-go 固定在上游某个提交。上游发布新版本后，可以直接在 bililive-go 完整界面的「设置 → 更新」里检查、下载并应用，不需要等 fnOS 应用包更新：
-
-- 新版本二进制下载到 `/vol1/@appdata/bililivegofnos/tools/`，`launcher-state.json` 也在 `@appdata` 下，都是持久化目录
-- 应用更新时容器进程原地切换到新版本，容器不重启、nginx 与面板不受影响；有正在录制时会提示「等待录制结束」或「立即升级」
-- 之后容器重启、应用升级，都会继续启动自更新后的版本
-- 如果应用包内自带的版本比自更新版本更新（例如我们修了 fnOS 适配并升级了应用包），启动时会自动回到包内版本；也可以在完整界面的更新页选择「优先使用应用自带版本」
-
-默认 `config.yml` 已开启自动检查（24 小时）与自动下载，应用更新动作仍需在界面里确认，避免打断录制。
-
-版本源由容器里的面板后端提供（`VERSION_API_URL` → `paneld /api/versions`），数据来自 GitHub Releases：
-上游官方的版本 API 更新到 v0.7.39 后长期没有跟进，如果直接用它，bgo 会一直认为「已是最新」。
-GitHub 拿不到时自动回退到上游官方 API，并缓存 10 分钟避免频繁请求。
-
-## 数据位置
-
-| 路径 | 内容 |
+| 场景 | 入口 |
 | --- | --- |
-| `/vol1/@appconf/bililivegofnos/` | 配置（`config.yml`）、录制目录符号链接 |
-| `/vol1/@appdata/bililivegofnos/` | 日志、数据库、工具、自更新版本、`launcher-state.json` |
-| 授权目录 | 录制文件（安装时在「可访问文件」里授权） |
-| `/vol1/@appshare/bililive-go/` | 应用共享目录（没有授权目录时的回退位置） |
+| fnOS 桌面 | 点击 **Bililive-Go** 图标，使用 fnOS 管理员登录态。 |
+| 局域网直连 | `http://<NAS IP>:<Web 端口>/`，使用安装时设置的账号和密码。 |
+| fnConnect 远程 | 先打开桌面管理面板，再点击「打开完整界面」，自动选择远程入口。 |
 
-卸载不会删除 `@appconf` 与 `@appdata`；确认不再需要时可手动删除。
+### 设置录制目录
+
+在 **应用设置 → 可访问文件** 中授权录像目录：
+
+- 录制目录留空时，使用第一个可写的授权目录；没有授权目录时使用应用共享目录。
+- 指定目录时，必须先授权该目录或其上级目录，再到 **应用设置 → 运行设置** 保存并重启。
+- 更换目录不会自动迁移旧录像，需要手动复制。
+
+## 升级与数据
+
+- **升级应用**：在应用中心直接安装新版 `.fpk`，配置、应用数据和授权目录中的录像均会保留。
+- **更新 bililive-go**：在完整界面的「设置 → 更新」中检查并应用上游版本，无需等待 fnOS 应用包更新。
+- **卸载应用**：建议选择「保留数据」。授权目录中的录像不会被卸载流程删除；选择「清除应用数据」前，请备份配置和应用共享目录中的录像。
+
+<details>
+<summary>查看数据目录</summary>
+
+| 位置 | 内容 |
+| --- | --- |
+| `/vol1/@appconf/bililivegofnos/` | bililive-go 配置、面板设置、录制目录链接 |
+| `/vol1/@appdata/bililivegofnos/` | 日志、数据库、下载的工具、自更新版本 |
+| fnOS 授权目录 | 录制文件 |
+| `/vol1/@appshare/bililive-go/` | 没有授权目录时使用的应用共享目录 |
+
+</details>
+
+## 安全提示
+
+- 独立端口的免密范围默认关闭。域名访问始终要求账号和密码；IP 或 localhost 访问可按照「网络与安全」中的规则免密。
+- 不要随意开启「全部 IP 免密」。使用 `10.x`、`172.x` 等局域网时，请选择「自定义」并填写实际网段。
+- 独立端口使用 HTTP，远程访问请使用 fnConnect HTTPS，避免账号密码在不安全链路中传输。
 
 ## 从源码构建
 
-需要 Docker、`fnpack`（1.3.3+，签名需要 1.3.3+）和 Linux 环境：
+需要 Linux、Docker 和 `fnpack` 1.3.3 或更高版本：
 
 ```bash
-./scripts/build.sh                          # 正常安装版（无证书时为调试包）
+# 正常安装版
+./scripts/build.sh
+
+# 离线安装版，镜像会打入 fpk
+VARIANT=offline ./scripts/build.sh
+
+# 使用开发者证书签名
 FNPACK_KEY=developer.key FNPACK_CERT=developer.crt ./scripts/build.sh
-VARIANT=offline ./scripts/build.sh          # 离线安装版（把镜像打进包，体积约 300 MB+）
 ```
 
-版本号只在 `manifest` 里改一处即可，镜像标签、面板版本、fpk 文件名都由 `scripts/env.sh` 统一取值。
+版本号统一维护在 `manifest`。推送 `release` 分支、推送 `v*` 标签或手动运行 Release 工作流时，GitHub Actions 会构建镜像、生成两种安装包并发布到 GitHub Releases。
 
-推送 `release` 分支或打 `v*` 标签时，GitHub Actions（`.github/workflows/release.yml`）会：
+## 许可与致谢
 
-1. 构建镜像并推送到 `ghcr.io/xiaoyuowo/bililivego-fnos`（`<版本>` 与 `latest`）
-2. 用仓库 Secrets 里的 `XIAOYU_DEV_CRT` / `XIAOYU_DEV_KEY` 签名，产出正常安装版与离线安装版两个 `.fpk`
-3. 创建/更新对应的 GitHub Release 并附上两个安装包
-
-## 许可
-
-本项目是 bililive-go 的 fnOS 打包与适配层，遵循仓库内 LICENSE；bililive-go 本身遵循其上游许可。
+本项目采用 [GPL-3.0](LICENSE) 许可。感谢 [bililive-go](https://github.com/bililive-go/bililive-go) 及其上游贡献者；bililive-go 本身遵循其上游许可。
