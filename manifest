@@ -1,5 +1,5 @@
 appname=bililivegofnos
-version=1.0.5
+version=1.0.6
 display_name=Bililive-Go
 desc=多平台直播录制工具，支持自动录制、直播监控与 Web 管理。
 source=thirdparty
@@ -13,4 +13,4 @@ service_port=${wizard_http_port}
 checkport=true
 ctl_stop=true
 disable_authorization_path=false
-changelog=1.0.5：应用详情里展示开发者 GitHub 链接（manifest 增加 maintainer_url）。镜像内 bililive-go 升级到上游 v0.8.4（Dockerfile 固定在 v0.8.4 提交）；自更新下载地址改为 bililive-go.com 中转优先、GitHub 兜底（国内 GitHub Release 经常连不上）。独立端口改为按访问地址分流——用域名访问（fnConnect 三级域名、自定义域名）一律需要用户名密码，用 IP 或 localhost 访问才适用免密白名单；去掉了对 Docker 网关地址的一刀切 deny，本机访问现在也能按白名单免密；修复重启/重装后免密偶发不生效（nginx 先于 paneld 加载空白名单）。CI 的 GitHub Actions 升级到 Node 24 版本。
+changelog=1.0.6：修复离线安装版不加载包内镜像、安装时回退联网拉取的问题——离线镜像改为在 install_init 阶段从应用包预加载，确保应用中心创建容器前镜像已在本地；镜像加载失败会直接让安装失败，不再静默联网；镜像加载脚本增加 docker 路径回退与失败诊断日志（docker info、磁盘空间）。
