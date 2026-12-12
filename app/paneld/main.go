@@ -911,6 +911,13 @@ func main() {
 	srv.writeRuntime()
 	srv.mu.Unlock()
 
+	// nginx 可能先于 paneld 启动、并加载了当时还是空白的 /tmp/lan-bypass.conf；
+	// 这里补一次 reload，保证面板里保存的免密范围在重启/重装后立即生效。
+	// （nginx 还没起来时 reload 会失败，属正常情况，它启动时会读到刚写好的文件。）
+	if err := reloadNginx(); err == nil {
+		log.Printf("启动时已重载 nginx，应用免密白名单")
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/settings", srv.handleSettings)
 	mux.HandleFunc("/status", srv.handleStatus)
