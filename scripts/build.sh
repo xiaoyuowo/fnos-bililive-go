@@ -81,7 +81,8 @@ WORKDIR /appdata
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 DOCKERFILE
-  python3 - "$STAGE/app/docker/docker-compose.yaml" <<'PY'
+  APP_VERSION="$APP_VERSION" python3 - "$STAGE/app/docker/docker-compose.yaml" <<'PY'
+import os
 import sys
 
 path = sys.argv[1]
@@ -93,7 +94,7 @@ for line in lines:
         out.append("    build:")
         out.append("      context: ${TRIM_APPDEST}/docker")
         out.append("      dockerfile: Dockerfile.offline")
-        out.append("    image: bililivegofnos:offline")
+        out.append("    image: bililivegofnos:" + os.environ["APP_VERSION"])
         done = True
     else:
         out.append(line)

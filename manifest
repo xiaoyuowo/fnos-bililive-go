@@ -1,5 +1,5 @@
 appname=bililivegofnos
-version=1.0.10
+version=1.0.11
 display_name=Bililive-Go
 desc=多平台直播录制工具，支持自动录制、直播监控与 Web 管理。
 source=thirdparty
@@ -13,4 +13,4 @@ service_port=${wizard_http_port}
 checkport=true
 ctl_stop=true
 disable_authorization_path=false
-changelog=1.0.10：离线安装包改由应用中心现场构建镜像——包内提供镜像根文件系统（rootfs.tar）与 Dockerfile，安装时通过 docker compose build 构建，安装脚本不再访问 docker.sock，修复应用中心安装报“permission denied / 错误 10237”并回滚的问题；普通包用户即可安装。install_init 改为空脚本，安装回调只负责录制目录。
+changelog=1.0.11：离线镜像按版本打标签（bililivegofnos:<版本>），应用中心升级时必定重建新镜像，避免复用旧镜像；升级回调移除已废弃的镜像加载逻辑，仅保留录制目录校验；其余同 1.0.10——离线包由应用中心在 docker compose build 阶段现场构建，安装脚本不访问 docker.sock，普通包用户即可安装。
