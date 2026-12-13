@@ -69,6 +69,16 @@ jobs:
             echo "没有可用签名材料，只能产出未签名调试包"
           fi
 
+      - name: 准备 fnpack
+        run: |
+          set -euo pipefail
+          TMP="${RUNNER_TEMP:-$PWD/.tools}"
+          mkdir -p "$TMP"
+          curl -fsSLo "$TMP/fnpack" https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64
+          chmod +x "$TMP/fnpack"
+          echo "$TMP" >> "$GITHUB_PATH"
+          "$TMP/fnpack" | head -3
+
       - name: 构建镜像（本地没有时才构建）
         run: |
           if docker image inspect "$IMAGE" >/dev/null 2>&1; then
