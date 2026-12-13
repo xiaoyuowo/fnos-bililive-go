@@ -135,6 +135,7 @@ jobs:
       - name: 打包 dev 离线 fpk（compose build 方式）
         run: |
           set -euo pipefail
+          git checkout -- manifest
           . scripts/env.sh
           dev_version="${APP_VERSION}-${{ github.run_number }}"
           sed -i "s/^version=.*/version=${dev_version}/" manifest
