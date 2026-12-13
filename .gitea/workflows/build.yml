@@ -55,8 +55,26 @@ jobs:
           TMP="${RUNNER_TEMP:-$PWD/.sign}"
           mkdir -p "$TMP/sign"
           if [ -n "${DEV_KEY:-}" ] && [ -n "${DEV_CRT:-}" ]; then
-            printf '%s\n' "$DEV_KEY" > "$TMP/sign/developer.key"
-            printf '%s\n' "$DEV_CRT" > "$TMP/sign/developer.crt"
+            # Secret 里可能只存了 base64 主体（没有 PEM 头尾），这里自动补齐
+            mk_pem() {
+              val="$1"; kind="$2"; out="$3"
+              if printf '%s' "$val" | grep -q -- '-----BEGIN'; then
+                printf '%s\n' "$val" > "$out"; return 0
+              fi
+              body=$(printf '%s\n' "$val" | tr -d '\r' | tr -d ' \n')
+              {
+                printf '%s\n' "-----BEGIN $kind-----"
+                printf '%s' "$body" | fold -w 64
+                printf '%s\n' "-----END $kind-----"
+              } > "$out"
+            }
+            mk_pem "$DEV_KEY" "PRIVATE KEY" "$TMP/sign/developer.key"
+            if ! openssl pkey -in "$TMP/sign/developer.key" -noout 2>/dev/null; then
+              mk_pem "$DEV_KEY" "RSA PRIVATE KEY" "$TMP/sign/developer.key"
+            fi
+            mk_pem "$DEV_CRT" "CERTIFICATE" "$TMP/sign/developer.crt"
+            openssl pkey -in "$TMP/sign/developer.key" -noout && echo "私钥校验通过"
+            openssl x509 -in "$TMP/sign/developer.crt" -noout -subject || true
             chmod 600 "$TMP/sign/developer.key" "$TMP/sign/developer.crt"
             echo "SIGN_KEY=$TMP/sign/developer.key" >> "$GITHUB_ENV"
             echo "SIGN_CERT=$TMP/sign/developer.crt" >> "$GITHUB_ENV"
