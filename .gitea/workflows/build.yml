@@ -54,13 +54,43 @@ jobs:
           set -euo pipefail
           TMP="${RUNNER_TEMP:-$PWD/.sign}"
           mkdir -p "$TMP/sign"
-          if [ -n "${DEV_KEY:-}" ] && [ -n "${DEV_CRT:-}" ]; then
-            # Secret 里可能只存了 base64 主体（没有 PEM 头尾），这里自动补齐
-            mk_pem() {
-              val="$1"; kind="$2"; out="$3"
-              if printf '%s' "$val" | grep -q -- '-----BEGIN'; then
-                printf '%s\n' "$val" > "$out"; return 0
+          mk_pem() {
+            # $1=原始值 $2=rsa|x509 $3=输出文件
+            val="$1"; kind="$2"; out="$3"
+            tmp=$(mktemp)
+            if printf '%s' "$val" | grep -q -- '-----BEGIN'; then
+              printf '%s\n' "$val" > "$tmp"
+            else
+              printf '%s' "$val" | tr -d ' \r\n' | base64 -d > "$tmp.der" 2>/dev/null || return 1
+              if [ "$kind" = "rsa" ]; then
+                openssl rsa -inform DER -in "$tmp.der" -traditional -out "$tmp" 2>/dev/null || return 1
+              else
+                openssl x509 -inform DER -in "$tmp.der" -out "$tmp" 2>/dev/null || return 1
               fi
+            fi
+            if [ "$kind" = "rsa" ]; then
+              openssl rsa -in "$tmp" -traditional -out "$out" 2>/dev/null || cp "$tmp" "$out"
+            else
+              openssl x509 -in "$tmp" -out "$out" 2>/dev/null || cp "$tmp" "$out"
+            fi
+            rm -f "$tmp" "$tmp.der"
+          }
+          if [ -n "${DEV_KEY:-}" ] && [ -n "${DEV_CRT:-}" ]; then
+            mk_pem "$DEV_KEY" rsa  "$TMP/sign/developer.key"
+            mk_pem "$DEV_CRT" x509 "$TMP/sign/developer.crt"
+            chmod 600 "$TMP/sign/developer.key" "$TMP/sign/developer.crt"
+            km=$(openssl rsa -in "$TMP/sign/developer.key" -noout -modulus | openssl sha256)
+            cm=$(openssl x509 -in "$TMP/sign/developer.crt" -noout -modulus | openssl sha256)
+            [ "$km" = "$cm" ] && echo "签名材料校验：私钥与证书匹配（$(openssl x509 -in "$TMP/sign/developer.crt" -noout -subject)）" || { echo "签名材料不匹配"; exit 1; }
+            echo "SIGN_KEY=$TMP/sign/developer.key" >> "$GITHUB_ENV"
+            echo "SIGN_CERT=$TMP/sign/developer.crt" >> "$GITHUB_ENV"
+            echo "签名材料：仓库 Secret（XIAOYU_DEV_KEY / XIAOYU_DEV_CRT）"
+          elif [ -f keys/developer.key ] && [ -f keys/developer.crt ]; then
+            echo "SIGN_KEY=keys/developer.key" >> "$GITHUB_ENV"
+            echo "SIGN_CERT=keys/developer.crt" >> "$GITHUB_ENV"
+            echo "签名材料：仓库 keys/ 目录"
+          else
+            echo "没有可用签名材料，只能产出未签名调试包"
               body=$(printf '%s\n' "$val" | tr -d '\r' | tr -d ' \n')
               {
                 printf '%s\n' "-----BEGIN $kind-----"
