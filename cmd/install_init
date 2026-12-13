@@ -1,0 +1,6 @@
+#!/bin/bash
+# 安装文件应用前执行。
+# 本应用没有需要在文件应用前完成的初始化工作：离线版的镜像由应用中心
+# 在 docker compose create --build 时现场构建，生命周期脚本不需要 docker 权限。
+set -uo pipefail
+exit 0
