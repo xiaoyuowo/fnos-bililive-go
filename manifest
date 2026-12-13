@@ -1,5 +1,5 @@
 appname=bililivegofnos
-version=1.0.9
+version=1.0.10
 display_name=Bililive-Go
 desc=多平台直播录制工具，支持自动录制、直播监控与 Web 管理。
 source=thirdparty
@@ -13,4 +13,4 @@ service_port=${wizard_http_port}
 checkport=true
 ctl_stop=true
 disable_authorization_path=false
-changelog=1.0.9：自更新下载地址固定为「官方中转优先、GitHub 官方最后」——bililive-go.com 官方中转 → ghfast.top → gh-proxy.com → GitHub 官方；新增「允许使用第三方 GitHub 加速镜像」开关，默认关闭（只走官方中转与 GitHub 官方），开启后才会尝试第三方镜像。
+changelog=1.0.10：离线安装包改由应用中心现场构建镜像——包内提供镜像根文件系统（rootfs.tar）与 Dockerfile，安装时通过 docker compose build 构建，安装脚本不再访问 docker.sock，修复应用中心安装报“permission denied / 错误 10237”并回滚的问题；普通包用户即可安装。install_init 改为空脚本，安装回调只负责录制目录。

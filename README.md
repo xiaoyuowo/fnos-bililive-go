@@ -62,7 +62,7 @@
 | 安装包 | 适用场景 |
 | --- | --- |
 | `bililivegofnos-<版本>.fpk` | 正常安装版，安装或升级时从 GHCR 拉取镜像，体积较小。 |
-| `bililivegofnos-<版本>-offline.fpk` | 离线安装版，已内置镜像，适合无法访问 GHCR 或需要离线部署的设备。 |
+| `bililivegofnos-<版本>-offline.fpk` | 离线安装版：包内自带镜像根文件系统，安装时由应用中心本地构建镜像，适合无法访问 GHCR 或需要离线部署的设备。 |
 
 ### 安装到 fnOS
 
@@ -125,7 +125,7 @@
 # 正常安装版
 ./scripts/build.sh
 
-# 离线安装版，镜像会打入 fpk
+# 离线安装版，包内自带镜像根文件系统，安装时本地构建
 VARIANT=offline ./scripts/build.sh
 
 # 使用开发者证书签名
