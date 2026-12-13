@@ -63,15 +63,45 @@ fi
 printf '{\n  "version": "%s"\n}\n' "${PANEL_VERSION:-$APP_VERSION}" > "$STAGE/app/panel/version.json"
 chmod 0644 "$STAGE/app/panel/version.json"
 
-# ---------- 离线版：把镜像打进包 ----------
+# ---------- 离线版：把根文件系统打进包，由应用中心现场构建镜像 ----------
+# 应用中心以 root 执行 docker compose create --build，镜像构建不需要包用户
+# 访问 docker.sock；因此安装生命周期脚本里完全不需要 docker 权限。
 if [ "$VARIANT" = "offline" ]; then
   mkdir -p "$STAGE/app/docker/image"
-  printf '%s\n' "$IMAGE" > "$STAGE/app/docker/image/image.ref"
-  chmod 0644 "$STAGE/app/docker/image/image.ref"
-  echo "正在导出镜像 $IMAGE（docker save + gzip，约 1-3 分钟）..."
-  docker save "$IMAGE" | gzip -6 > "$STAGE/app/docker/image/bililivego-image.tar.gz"
-  chmod 0644 "$STAGE/app/docker/image/bililivego-image.tar.gz"
-  echo "镜像已打包：$(du -h "$STAGE/app/docker/image/bililivego-image.tar.gz" | cut -f1)"
+  echo "正在导出镜像根文件系统（docker export，约 1-3 分钟）..."
+  cid="$(docker create "$IMAGE")"
+  docker export "$cid" > "$STAGE/app/docker/image/rootfs.tar"
+  docker rm -f "$cid" >/dev/null 2>&1 || true
+  chmod 0644 "$STAGE/app/docker/image/rootfs.tar"
+  cat > "$STAGE/app/docker/Dockerfile.offline" <<'DOCKERFILE'
+FROM scratch
+ADD image/rootfs.tar /
+ENV DEBIAN_FRONTEND=noninteractive
+WORKDIR /appdata
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+DOCKERFILE
+  python3 - "$STAGE/app/docker/docker-compose.yaml" <<'PY'
+import sys
+
+path = sys.argv[1]
+lines = open(path, encoding="utf-8").read().splitlines()
+out = []
+done = False
+for line in lines:
+    if not done and line.startswith("    image: "):
+        out.append("    build:")
+        out.append("      context: ${TRIM_APPDEST}/docker")
+        out.append("      dockerfile: Dockerfile.offline")
+        out.append("    image: bililivegofnos:offline")
+        done = True
+    else:
+        out.append(line)
+if not done:
+    raise SystemExit("compose 里没有 image 行")
+open(path, "w", encoding="utf-8").write("\n".join(out) + "\n")
+PY
+  echo "离线镜像已打包：$(du -h "$STAGE/app/docker/image/rootfs.tar" | cut -f1)（安装时 compose build 现场构建）"
 fi
 
 # ---------- 打包 ----------

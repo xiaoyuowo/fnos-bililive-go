@@ -1,19 +1,10 @@
 #!/bin/bash
-# 安装后要做的两件事：
-#   1. 离线安装版：把包内携带的镜像加载进 Docker；
-#      这一步必须在应用中心启动 docker-project 之前完成，否则 compose 会去联网拉镜像。
-#      加载失败时直接让安装失败（exit 1），避免“离线版”名不副实。
-#   2. 决定录制目录：把 @appconf/record 符号链接指向选中的目录并写状态文件。
+# 安装后：决定录制目录（把 @appconf/record 符号链接指向选中的目录并写状态文件）。
+# 离线版的镜像由应用中心的 docker compose build 现场构建，
+# 这里不访问 docker.sock，普通包用户即可执行。
 set -uo pipefail
 APPDEST="${TRIM_APPDEST:-/var/apps/${TRIM_APPNAME:-bililivegofnos}}"
 LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
-
-if [ -f "$APPDEST/scripts/image-load.sh" ]; then
-  if ! bash "$APPDEST/scripts/image-load.sh"; then
-    echo "离线镜像未就绪，安装中止（避免回退到联网拉取）。请检查磁盘空间与 docker 权限后重试。" >> "$LOG"
-    exit 1
-  fi
-fi
 
 SCRIPT="${APPDEST}/scripts/record-dir.sh"
 if [ -f "$SCRIPT" ]; then
