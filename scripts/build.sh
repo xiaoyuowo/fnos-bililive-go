@@ -50,6 +50,7 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"
 tar -C "$ROOT" \
   --exclude=./.git --exclude=./.build --exclude=./dist --exclude=./.github \
+  --exclude=./keys --exclude=./docs --exclude=./.gitea \
   -cf - . | tar -C "$STAGE" -xf -
 
 # 镜像标签按 manifest 版本写入：应用中心升级时标签跟着变，compose 才会拉新镜像

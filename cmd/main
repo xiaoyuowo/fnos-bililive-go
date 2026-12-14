@@ -4,12 +4,6 @@
 
 case "$1" in
   start)
-    # 离线安装版：镜像被 docker 清理过时在启动前补加载。
-    # 正常安装版没有 app/docker/image，脚本自己会跳过；失败也不阻塞启动（compose 会去 registry 拉）。
-    APPDEST="${TRIM_APPDEST:-/var/apps/${TRIM_APPNAME:-bililivegofnos}}"
-    if [ -f "$APPDEST/scripts/image-load.sh" ]; then
-      bash "$APPDEST/scripts/image-load.sh" || true
-    fi
     # 录制目录的挂载源是 @appconf/record 符号链接；缺失或悬空时容器会起不来，
     # 这里只做修复，不重新决策（授权变化由 config/upgrade 回调处理）。
     LINK="${TRIM_PKGETC:-/var/apps/${TRIM_APPNAME:-bililivegofnos}/etc}/record"
