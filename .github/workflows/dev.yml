@@ -1,6 +1,6 @@
 name: dev
 
-# dev 分支的开发构建：只出镜像和测试包，不创建 Release、不动 latest 标签。
+# dev 分支的开发构建：推 :dev 镜像 + dev 测试包，并创建 v<版本>-dev.<run> 预发布（prerelease，不动 latest）。
 # 正式发布走 release 分支（.github/workflows/release.yml）。
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 concurrency:
@@ -149,3 +149,26 @@ jobs:
           path: dist/*-offline.fpk
           retention-days: 14
           if-no-files-found: error
+
+      - name: 计算 dev 发布标签
+        id: devver
+        run: |
+          v=$(sed -n 's/^version=//p' manifest | tr -d '\r')
+          base="${v%-*}"
+          echo "tag=v${base}-dev.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "dev 预发布标签：v${base}-dev.${{ github.run_number }}"
+
+      - name: 发布 dev 预发布版
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.devver.outputs.tag }}
+          name: ${{ steps.devver.outputs.tag }}
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          body: |
+            dev 分支自动构建（run #${{ github.run_number }}）
+
+            - 镜像：ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:dev（以及 :dev-${{ needs.image.outputs.short_sha }}）
+            - 这是预发布版本，未经完整验证，请勿用于生产。
+          files: dist/*.fpk
