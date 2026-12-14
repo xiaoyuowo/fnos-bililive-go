@@ -5,7 +5,7 @@ name: build-fpk
 #
 # 签名材料优先级：
 #   1) 仓库 Secret：XIAOYU_DEV_KEY / XIAOYU_DEV_CRT（release/dev 分支没有 keys/ 时用这个）
-#   2) 仓库文件：keys/developer.key、keys/developer.crt（main/full 分支包含）
+#   2) 仓库文件：keys/developer.key、keys/developer.crt（full 分支包含）
 #
 # 国内源说明（按需修改下面的 env）：
 #   - 基础镜像走 DaoCloud 的 Docker Hub 镜像
