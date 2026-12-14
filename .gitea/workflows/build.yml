@@ -152,7 +152,7 @@ jobs:
             echo "删除旧 Release $TAG (id=$OLD)"
           fi
           RID=$(curl -s -X POST -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
-            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"target_commitish\":\"$SHA\",\"body\":\"Gitea Actions 自动构建并签名\"}" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"target_commitish\":\"$SHA\",\"prerelease\":$PRE,\"body\":\"Gitea Actions 自动构建并签名\"}" \
             "$API/releases" | jid)
           echo "创建 Release $TAG (id=$RID)"
           for f in dist/*.fpk; do
