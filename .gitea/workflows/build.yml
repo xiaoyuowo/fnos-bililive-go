@@ -1,0 +1,162 @@
+name: build-fpk
+
+# Gitea 侧的构建流水线：只负责“构建镜像 + 签名打包”，不发 Release、不推 GHCR。
+# 发布仍然由 GitHub Actions 负责（release.yml / dev.yml）。
+#
+# 签名材料优先级：
+#   1) 仓库 Secret：XIAOYU_DEV_KEY / XIAOYU_DEV_CRT（release/dev 分支没有 keys/ 时用这个）
+#   2) 仓库文件：keys/developer.key、keys/developer.crt（main/full 分支包含）
+#
+# 国内源说明（按需修改下面的 env）：
+#   - 基础镜像走 DaoCloud 的 Docker Hub 镜像
+#   - apt 走阿里云、Node/npm 走 npmmirror、Go 模块走 goproxy.cn
+#   - 上游源码默认 GitHub；如果 runner 访问不了 GitHub，
+#     把 BILILIVE_REPO 改成可达的镜像仓库地址（如局域网 Gitea 的镜像仓）
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - release
+      - dev
+
+env:
+  GOLANG_IMAGE: docker.m.daocloud.io/library/golang:1.25-bookworm
+  RUNTIME_IMAGE: docker.m.daocloud.io/library/debian:bookworm-slim
+  APT_MIRROR: mirrors.aliyun.com
+  NODE_DIST_URL: https://npmmirror.com/mirrors/node
+  NPM_REGISTRY: https://registry.npmmirror.com
+  GOPROXY: https://goproxy.cn,direct
+  BILILIVE_REPO: https://github.com/bililive-go/bililive-go.git
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 读取版本
+        run: |
+          . scripts/env.sh
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "BILILIVE_COMMIT=$BILILIVE_COMMIT" >> "$GITHUB_ENV"
+          echo "BILILIVE_VERSION=$BILILIVE_VERSION" >> "$GITHUB_ENV"
+          echo "版本：$APP_VERSION　镜像：$IMAGE"
+
+      - name: 准备签名材料
+        env:
+          DEV_KEY: ${{ secrets.XIAOYU_DEV_KEY }}
+          DEV_CRT: ${{ secrets.XIAOYU_DEV_CRT }}
+        run: |
+          set -euo pipefail
+          TMP="${RUNNER_TEMP:-$PWD/.sign}"
+          mkdir -p "$TMP/sign"
+          if [ -n "${DEV_KEY:-}" ] && [ -n "${DEV_CRT:-}" ]; then
+            mk_pem() {
+              val="$1"; kind="$2"; out="$3"
+              tmp=$(mktemp)
+              if printf '%s' "$val" | grep -q -- '-----BEGIN'; then
+                printf '%s\n' "$val" > "$tmp"
+              else
+                printf '%s' "$val" | tr -d ' \r\n' | base64 -d > "$tmp.der" 2>/dev/null || return 1
+                if [ "$kind" = "rsa" ]; then
+                  openssl rsa -inform DER -in "$tmp.der" -traditional -out "$tmp" 2>/dev/null || return 1
+                else
+                  openssl x509 -inform DER -in "$tmp.der" -out "$tmp" 2>/dev/null || return 1
+                fi
+              fi
+              if [ "$kind" = "rsa" ]; then
+                openssl rsa -in "$tmp" -traditional -out "$out" 2>/dev/null || cp "$tmp" "$out"
+              else
+                openssl x509 -in "$tmp" -out "$out" 2>/dev/null || cp "$tmp" "$out"
+              fi
+              rm -f "$tmp" "$tmp.der"
+            }
+            mk_pem "$DEV_KEY" rsa  "$TMP/sign/developer.key"
+            mk_pem "$DEV_CRT" x509 "$TMP/sign/developer.crt"
+            chmod 600 "$TMP/sign/developer.key" "$TMP/sign/developer.crt"
+            echo "SIGN_KEY=$TMP/sign/developer.key" >> "$GITHUB_ENV"
+            echo "SIGN_CERT=$TMP/sign/developer.crt" >> "$GITHUB_ENV"
+            echo "签名材料：仓库 Secret（XIAOYU_DEV_KEY / XIAOYU_DEV_CRT）"
+          elif [ -f keys/developer.key ] && [ -f keys/developer.crt ]; then
+            echo "SIGN_KEY=keys/developer.key" >> "$GITHUB_ENV"
+            echo "SIGN_CERT=keys/developer.crt" >> "$GITHUB_ENV"
+            echo "签名材料：仓库 keys/ 目录"
+          else
+            echo "没有可用签名材料，只能产出未签名调试包"
+          fi
+
+      - name: 准备 fnpack
+        run: |
+          set -euo pipefail
+          TMP="${RUNNER_TEMP:-$PWD/.tools}"
+          mkdir -p "$TMP"
+          curl -fsSLo "$TMP/fnpack" https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64
+          chmod +x "$TMP/fnpack"
+          echo "$TMP" >> "$GITHUB_PATH"
+          # 不要用 | head：fnpack 输出较多时会被 SIGPIPE 杀掉（exit 141）
+          "$TMP/fnpack" >/dev/null 2>&1 || true
+          echo "fnpack 就绪：$TMP/fnpack"
+
+      - name: 构建镜像（本地没有时才构建）
+        run: |
+          if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "镜像已存在，跳过构建：$IMAGE"
+          else
+            docker build --pull=false \
+              -f app/docker/Dockerfile \
+              -t "$IMAGE" \
+              --build-arg GOLANG_IMAGE="$GOLANG_IMAGE" \
+              --build-arg RUNTIME_IMAGE="$RUNTIME_IMAGE" \
+              --build-arg APT_MIRROR="$APT_MIRROR" \
+              --build-arg NODE_DIST_URL="$NODE_DIST_URL" \
+              --build-arg NPM_REGISTRY="$NPM_REGISTRY" \
+              --build-arg GOPROXY="$GOPROXY" \
+              --build-arg BILILIVE_REPO="$BILILIVE_REPO" \
+              --build-arg BILILIVE_COMMIT="$BILILIVE_COMMIT" \
+              --build-arg BILILIVE_VERSION="$BILILIVE_VERSION" \
+              --build-arg APP_VERSION="$APP_VERSION" \
+              app/
+          fi
+
+      - name: 签名打包（正常版 + 离线版）
+        run: |
+          FNPACK_KEY="${SIGN_KEY:-}" FNPACK_CERT="${SIGN_CERT:-}" \
+            SKIP_IMAGE=1 VARIANT=normal ./scripts/build.sh
+          FNPACK_KEY="${SIGN_KEY:-}" FNPACK_CERT="${SIGN_CERT:-}" \
+            SKIP_IMAGE=1 VARIANT=offline ./scripts/build.sh
+
+      - name: 列出产物
+        run: ls -lh dist/*.fpk
+      - name: 发布到 Gitea Release
+        if: github.ref_name == 'release' || github.ref_name == 'dev' || github.ref_name == 'main' || github.ref_name == 'full'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          case "${GITHUB_REF_NAME}" in
+            release) TAG="v${APP_VERSION}";          PRE="false" ;;
+            dev)     TAG="v${APP_VERSION}-dev";      PRE="true"  ;;
+            *)       TAG="v${APP_VERSION}-${GITHUB_REF_NAME}"; PRE="true" ;;
+          esac
+          API="http://192.168.31.233:3000/api/v1/repos/${REPO}"
+          jid() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const o=JSON.parse(s);console.log(o&&o.id?o.id:"")}catch(e){console.log("")}})'; }
+          OLD=$(curl -s -H "Authorization: token $TOKEN" "$API/releases/tags/$TAG" | jid)
+          if [ -n "$OLD" ]; then
+            curl -s -X DELETE -H "Authorization: token $TOKEN" "$API/releases/$OLD" -o /dev/null
+            echo "删除旧 Release $TAG (id=$OLD)"
+          fi
+          RID=$(curl -s -X POST -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"target_commitish\":\"$SHA\",\"body\":\"Gitea Actions 自动构建并签名\"}" \
+            "$API/releases" | jid)
+          echo "创建 Release $TAG (id=$RID)"
+          for f in dist/*.fpk; do
+            n=$(basename "$f" | tr -d '"')
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Authorization: token $TOKEN" -F "attachment=@$f" "$API/releases/$RID/assets?name=$n")
+            echo "上传 $n -> $code"
+          done
