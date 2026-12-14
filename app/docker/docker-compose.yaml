@@ -2,6 +2,8 @@ services:
   bililive-go:
     image: ghcr.io/xiaoyuowo/bililivego-fnos:0.0.1-dev
     container_name: bililivegofnos
+    # 复用 Docker 内置 bridge：不创建项目级自定义网络，不额外占用网段
+    network_mode: bridge
     pull_policy: missing
     restart: unless-stopped
     init: true
