@@ -142,7 +142,7 @@ jobs:
             release) TAG="v${APP_VERSION}";          PRE="false" ;;
             dev)     TAG="v${APP_VERSION}-dev";      PRE="true"  ;;
           esac
-          API="http://192.168.31.233:3000/api/v1/repos/${REPO}"
+          API="${GITHUB_SERVER_URL:-http://127.0.0.1:3000}/api/v1/repos/${REPO}"
           jid() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const o=JSON.parse(s);console.log(o&&o.id?o.id:"")}catch(e){console.log("")}})'; }
           OLD=$(curl -s -H "Authorization: token $TOKEN" "$API/releases/tags/$TAG" | jid)
           if [ -n "$OLD" ]; then

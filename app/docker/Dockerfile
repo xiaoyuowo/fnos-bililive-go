@@ -1,5 +1,7 @@
 # 构建上下文为 app/ 目录：
 #   docker build -f app/docker/Dockerfile -t ghcr.io/xiaoyuowo/bililivego-fnos:0.0.1-dev app/
+ARG GOLANG_IMAGE=golang:1.25-bookworm
+ARG RUNTIME_IMAGE=debian:bookworm-slim
 ARG BILILIVE_REPO=https://github.com/bililive-go/bililive-go.git
 ARG BILILIVE_COMMIT=275fd45f42b123a621c694227f38992e71367ca2
 # bgo 二进制自身的版本号必须是上游版本号：bgo 用它和自己的发布做比较来实现自更新。
@@ -8,8 +10,12 @@ ARG BILILIVE_VERSION=0.8.4
 ARG APP_VERSION=0.0.1-dev
 ARG GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
 ARG NODE_VERSION=20.10.0
+# 国内构建可覆盖：apt 镜像站、Node 下载地址、npm 源
+ARG APT_MIRROR=deb.debian.org
+ARG NODE_DIST_URL=https://nodejs.org/dist
+ARG NPM_REGISTRY=https://registry.npmjs.org
 
-FROM golang:1.25-bookworm AS builder
+FROM ${GOLANG_IMAGE} AS builder
 
 ARG BILILIVE_REPO
 ARG BILILIVE_COMMIT
@@ -17,11 +23,19 @@ ARG BILILIVE_VERSION
 ARG APP_VERSION
 ARG GOPROXY
 ARG NODE_VERSION
+ARG APT_MIRROR
+ARG NODE_DIST_URL
+ARG NPM_REGISTRY
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV GOPROXY=$GOPROXY
 
-RUN apt-get update \
+RUN if [ "$APT_MIRROR" != "deb.debian.org" ]; then \
+      for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources; do \
+        [ -f "$f" ] && sed -i "s|deb.debian.org|$APT_MIRROR|g" "$f"; \
+      done; \
+    fi; \
+    apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
@@ -33,10 +47,11 @@ RUN set -eux; \
       arm64) node_arch=arm64 ;; \
       *) echo "unsupported build architecture: $arch" >&2; exit 1 ;; \
     esac; \
-    curl -fsSLo /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz"; \
+    curl -fsSLo /tmp/node.tar.xz "${NODE_DIST_URL}/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz"; \
     tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1; \
     rm -f /tmp/node.tar.xz; \
-    npm install --global yarn@1.22.22; \
+    npm install --global yarn@1.22.22 --registry="${NPM_REGISTRY}"; \
+    yarn config set registry "${NPM_REGISTRY}" >/dev/null; \
     node --version; yarn --version
 
 RUN set -eux; \
@@ -65,8 +80,9 @@ RUN set -eux; \
     cd /build/paneld; \
     CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /build/paneld-bin .
 
-FROM debian:bookworm-slim
+FROM ${RUNTIME_IMAGE}
 
+ARG APT_MIRROR
 ARG APP_VERSION
 ARG BILILIVE_COMMIT
 ARG BILILIVE_VERSION
@@ -84,7 +100,12 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 # 上游启动 bililive-tools 时只传 PATH、不传 HOME；容器内的包用户没有 passwd 条目时，
 # libuv 的 uv_os_homedir 会直接 ENOENT，导致工具进程反复崩溃重启，因此补上固定条目。
-RUN apt-get update \
+RUN if [ "$APT_MIRROR" != "deb.debian.org" ]; then \
+      for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources; do \
+        [ -f "$f" ] && sed -i "s|deb.debian.org|$APT_MIRROR|g" "$f"; \
+      done; \
+    fi; \
+    apt-get update \
     && apt-get install -y --no-install-recommends \
         nginx \
         curl \

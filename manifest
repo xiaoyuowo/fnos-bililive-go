@@ -1,5 +1,5 @@
 appname=bililivegofnos
-version=1.0.12
+version=1.0.13
 display_name=Bililive-Go
 desc=多平台直播录制工具，支持自动录制、直播监控与 Web 管理。
 source=thirdparty
@@ -13,4 +13,4 @@ service_port=${wizard_http_port}
 checkport=true
 ctl_stop=true
 disable_authorization_path=false
-changelog=1.0.12：复用 Docker 内置 bridge 网络（network_mode: bridge），不再创建项目级自定义 bridge、不额外占用网段；容器仅做端口映射，无需容器间互访与自定义 DNS。
+changelog=1.0.13：打包时排除 keys/docs/.gitea 等内部目录，避免内部材料进入应用包；清理启动脚本里已废弃的镜像加载逻辑。
