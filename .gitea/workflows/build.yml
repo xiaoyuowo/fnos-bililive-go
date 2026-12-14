@@ -142,15 +142,15 @@ jobs:
           TAG="v${APP_VERSION}"
           API="http://192.168.31.233:3000/api/v1/repos/${REPO}"
           jid() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const o=JSON.parse(s);console.log(o&&o.id?o.id:"")}catch(e){console.log("")}})'; }
-          RID=$(curl -s -H "Authorization: token $TOKEN" "$API/releases/tags/$TAG" | jid)
-          if [ -z "$RID" ]; then
-            RID=$(curl -s -X POST -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
-              -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"target_commitish\":\"$SHA\",\"body\":\"Gitea Actions 自动构建并签名\"}" \
-              "$API/releases" | jid)
-            echo "创建 Release $TAG (id=$RID)"
-          else
-            echo "Release $TAG 已存在 (id=$RID)，追加产物"
+          OLD=$(curl -s -H "Authorization: token $TOKEN" "$API/releases/tags/$TAG" | jid)
+          if [ -n "$OLD" ]; then
+            curl -s -X DELETE -H "Authorization: token $TOKEN" "$API/releases/$OLD" -o /dev/null
+            echo "删除旧 Release $TAG (id=$OLD)"
           fi
+          RID=$(curl -s -X POST -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"target_commitish\":\"$SHA\",\"body\":\"Gitea Actions 自动构建并签名\"}" \
+            "$API/releases" | jid)
+          echo "创建 Release $TAG (id=$RID)"
           for f in dist/*.fpk; do
             n=$(basename "$f" | tr -d '"')
             code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Authorization: token $TOKEN" -F "attachment=@$f" "$API/releases/$RID/assets?name=$n")
