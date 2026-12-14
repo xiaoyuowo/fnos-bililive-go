@@ -132,14 +132,18 @@ jobs:
       - name: 列出产物
         run: ls -lh dist/*.fpk
       - name: 发布到 Gitea Release
-        if: github.ref == 'refs/heads/release'
+        if: github.ref_name == 'release' || github.ref_name == 'dev' || github.ref_name == 'main' || github.ref_name == 'full'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          TAG="v${APP_VERSION}"
+          case "${GITHUB_REF_NAME}" in
+            release) TAG="v${APP_VERSION}";          PRE="false" ;;
+            dev)     TAG="v${APP_VERSION}-dev";      PRE="true"  ;;
+            *)       TAG="v${APP_VERSION}-${GITHUB_REF_NAME}"; PRE="true" ;;
+          esac
           API="http://192.168.31.233:3000/api/v1/repos/${REPO}"
           jid() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const o=JSON.parse(s);console.log(o&&o.id?o.id:"")}catch(e){console.log("")}})'; }
           OLD=$(curl -s -H "Authorization: token $TOKEN" "$API/releases/tags/$TAG" | jid)
