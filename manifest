@@ -1,5 +1,5 @@
 appname=bililivegofnos
-version=1.0.13
+version=1.0.14
 display_name=Bililive-Go
 desc=多平台直播录制工具，支持自动录制、直播监控与 Web 管理。
 source=thirdparty
@@ -13,4 +13,4 @@ service_port=${wizard_http_port}
 checkport=true
 ctl_stop=true
 disable_authorization_path=false
-changelog=1.0.13：打包时排除 keys/docs/.gitea 等内部目录，避免内部材料进入应用包；清理启动脚本里已废弃的镜像加载逻辑。
+changelog=1.0.14：修复 fnOS 开启「强制 HTTPS」后，面板「完整界面」入口变成 https://主机:端口 导致打不开的问题；独立端口只提供 HTTP，入口固定为 http://主机:端口/。

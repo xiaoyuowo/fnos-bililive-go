@@ -124,14 +124,16 @@
     return state.panel.direct_port || (state.info && state.info.direct_port) || '';
   }
 
-  // 内网入口：主机:端口
+  // 内网入口：http://主机:端口/
+  // 独立端口由容器内 nginx 提供，只监听明文 HTTP（不监听 TLS）。
+  // fnOS 开启「强制 HTTPS」后，桌面与网关面板本身运行在 https 下，
+  // 这里不能跟随 window.location.protocol，否则会给出 https://主机:端口 而打不开。
   function lanUrl() {
     var port = directPort();
     if (!port) {
       return '';
     }
-    var loc = window.location;
-    return loc.protocol + '//' + loc.hostname + ':' + port + '/';
+    return 'http://' + window.location.hostname + ':' + port + '/';
   }
 
   // 远程入口候选：fnConnect 三级域名，端口不出现在地址里
